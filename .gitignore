@@ -1,0 +1,52 @@
+# Build outputs
+/build/
+**/build/
+
+# Flutter/Dart generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+
+# IDE files
+.vscode/
+.idea/
+*.iml
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# Local configuration files
+**/local.properties
+
+# Generated plugin registrant files
+**/GeneratedPluginRegistrant.*
+
+# iOS ephemeral files
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/.last_build_id
+
+# Keep everything else including:
+# - All source code (lib/)
+# - All assets (assets/)
+# - iOS project files (ios/)
+# - Android project files (android/)
+# - Configuration files (pubspec.yaml, etc.)
+# - Documentation files (*.md)
+# - Scripts and utilities
