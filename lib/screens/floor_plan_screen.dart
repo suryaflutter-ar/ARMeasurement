@@ -102,23 +102,34 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isPaintView ? 'Paint View' : (_is3DView ? '3D Floor Plan' : '2D Floor Plan')),
-        actions: [
-          IconButton(
-            onPressed: () => _navigateToDetails(floorPlan),
-            icon: const Icon(Icons.info_outline),
-            tooltip: 'Details',
+    return WillPopScope(
+      onWillPop: () async {
+        Navigator.of(context).pop();
+        return false; // Prevent default back behavior since we handle it manually
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isPaintView ? 'Paint View' : (_is3DView ? '3D Floor Plan' : '2D Floor Plan')),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'Back to Home',
           ),
-          IconButton(
-            onPressed: _showViewOptions,
-            icon: const Icon(Icons.settings),
-            tooltip: 'Settings',
-          ),
-        ],
+          actions: [
+            IconButton(
+              onPressed: () => _navigateToDetails(floorPlan),
+              icon: const Icon(Icons.info_outline),
+              tooltip: 'Details',
+            ),
+            IconButton(
+              onPressed: _showViewOptions,
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+            ),
+          ],
+        ),
+        body: _buildFloorPlanView(floorPlan),
       ),
-      body: _buildFloorPlanView(floorPlan),
     );
       },
     );
@@ -343,226 +354,59 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
 
   Future<String?> _getUsdzFilePath(FloorPlan floorPlan) async {
     print('🔍 DEBUG: Starting USDZ file path resolution for floor plan: ${floorPlan.id}');
-    
-    // First, try to get USDZ path from RoomPlan service (for current scan)
+
     try {
       final roomPlanUsdzPath = await RoomPlanService.getUsdzFilePath();
-      if (roomPlanUsdzPath != null && roomPlanUsdzPath.isNotEmpty) {
+      if (roomPlanUsdzPath != null &&
+          roomPlanUsdzPath.isNotEmpty &&
+          await File(roomPlanUsdzPath).exists()) {
         print('🏠 FloorPlan: Using USDZ path from RoomPlan service: $roomPlanUsdzPath');
-        print('🔍 DEBUG: Checking if file exists: ${await File(roomPlanUsdzPath).exists()}');
         return roomPlanUsdzPath;
-      } else {
-        print('🔍 DEBUG: RoomPlan service returned null/empty USDZ path');
       }
     } catch (e) {
       print('🏠 FloorPlan: Error getting USDZ path from RoomPlan service: $e');
     }
-    
-    // Check if USDZ path is stored in recent plans
+
+    RecentFloorPlan? storedPlan;
     try {
       final recentPlans = await FloorPlanStorageService.getRecentFloorPlans();
       for (final plan in recentPlans) {
-        if (plan.id == floorPlan.id && plan.usdzFilePath.isNotEmpty) {
-          print('🏠 FloorPlan: Found stored USDZ path: ${plan.usdzFilePath}');
-          return plan.usdzFilePath;
-        }
-      }
-    } catch (e) {
-      print('🏠 FloorPlan: Error checking stored USDZ paths: $e');
-    }
-    
-    // For existing scans, try to find corresponding USDZ file based on JSON file path
-    try {
-      // Try to get JSON file path from recent plans
-      final recentPlans = await FloorPlanStorageService.getRecentFloorPlans();
-      String? jsonFilePath;
-      String? storedFloorPlanId;
-      
-      // First, try to match by floor plan ID
-      for (final plan in recentPlans) {
-        if (plan.id == floorPlan.id && plan.jsonFilePath.isNotEmpty) {
-          jsonFilePath = plan.jsonFilePath;
-          storedFloorPlanId = plan.id;
+        if (plan.id == floorPlan.id) {
+          storedPlan = plan;
           break;
         }
       }
-      
-      // If not found by ID, try to match by JSON file name (for regenerated floor plans)
-      if (jsonFilePath == null && floorPlan.metadata != null) {
-        final metadataJsonPath = floorPlan.metadata!['jsonFilePath'] as String?;
-        if (metadataJsonPath != null) {
-          final metadataFileName = metadataJsonPath.split('/').last;
-          
-          // Find the stored plan with matching JSON file name
-          for (final plan in recentPlans) {
-            if (plan.jsonFilePath.isNotEmpty) {
-              final planFileName = plan.jsonFilePath.split('/').last;
-              if (planFileName == metadataFileName) {
-                jsonFilePath = plan.jsonFilePath;
-                storedFloorPlanId = plan.id;
-                print('🏠 FloorPlan: Found stored plan by JSON filename match: ${plan.id}');
-                break;
-              }
-            }
-          }
-          
-          // If still not found, use metadata path
-          jsonFilePath ??= metadataJsonPath;
-        }
+      if (storedPlan == null && recentPlans.isNotEmpty) {
+        storedPlan = recentPlans.firstWhere(
+          (plan) => plan.name == floorPlan.name,
+          orElse: () => recentPlans.first,
+        );
       }
-      
-      if (jsonFilePath != null && jsonFilePath.isNotEmpty) {
-        // Resolve JSON path if it's just a filename
-        String resolvedJsonPath = jsonFilePath;
-        if (!jsonFilePath.contains('/')) {
-          // It's just a filename, search in RoomDataScans
-          final directory = await getApplicationDocumentsDirectory();
-          resolvedJsonPath = '${directory.path}/RoomDataScans/$jsonFilePath';
-          print('🏠 FloorPlan: Resolved JSON filename to full path: $resolvedJsonPath');
-        }
-        
-        // Try to find corresponding USDZ file in the same directory as JSON
-        final jsonFileName = resolvedJsonPath.split('/').last;
-        final usdzFileName = jsonFileName.replaceAll('.json', '.usdz');
-        final jsonFileDir = resolvedJsonPath.substring(0, resolvedJsonPath.lastIndexOf('/'));
-        final usdzFilePath = '$jsonFileDir/$usdzFileName';
-        
-        print('🏠 FloorPlan: Looking for USDZ file: $usdzFilePath');
-        
-        // Check if USDZ file exists in the same directory as JSON
-        print('🏠 FloorPlan: Checking if USDZ exists at: $usdzFilePath');
-        final usdzFile = File(usdzFilePath);
-        final exists = await usdzFile.exists();
-        print('🏠 FloorPlan: USDZ file exists: $exists');
-        
-        if (exists) {
-          print('🏠 FloorPlan: ✅ Found USDZ file in same directory as JSON: $usdzFilePath');
-          
-          // Automatically update the stored USDZ path (use stored ID if available)
-          if (storedFloorPlanId != null) {
-            try {
-              await FloorPlanStorageService.addUsdzPathToExistingScan(
-                storedFloorPlanId,
-                usdzFilePath,
-              );
-              print('🏠 FloorPlan: ✅ Automatically saved USDZ path to database (ID: $storedFloorPlanId)');
-            } catch (e) {
-              print('🏠 FloorPlan: ⚠️ Could not save USDZ path: $e');
-            }
-          }
-          
-          return usdzFilePath;
-        } else {
-          print('🏠 FloorPlan: ❌ USDZ file not found at: $usdzFilePath');
-        }
-        
-        // FALLBACK: Try direct access to known USDZ files
-        print('🔍 DEBUG: Trying fallback USDZ file access...');
-        final knownUsdzFiles = [
-          'assets/json/room_scan_1759473320.usdz',
-          'assets/json/floor/room_scan_1759477656.usdz',
-        ];
-        
-        for (final usdzPath in knownUsdzFiles) {
-          try {
-            // Get the bundle path
-            final bundlePath = await _getBundlePath(usdzPath);
-            if (bundlePath != null && await File(bundlePath).exists()) {
-              print('🔍 DEBUG: Found fallback USDZ file: $bundlePath');
-              return bundlePath;
-            }
-          } catch (e) {
-            print('🔍 DEBUG: Error checking fallback file $usdzPath: $e');
-          }
-        }
-        print('🔍 DEBUG: No fallback USDZ files found');
-        
-        // Try searching in RoomDataScans directory
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final roomDataDir = Directory('${appDocDir.path}/RoomDataScans');
-        if (await roomDataDir.exists()) {
-          final usdzFiles = roomDataDir
-              .listSync()
-              .where((file) => file.path.endsWith('.usdz'))
-              .map((file) => file.path)
-              .toList();
-          
-          print('🏠 FloorPlan: Found ${usdzFiles.length} USDZ files in RoomDataScans');
-          
-          // Try to find exact match first
-          String? matchedUsdzFile;
-          for (final usdzFile in usdzFiles) {
-            if (usdzFile.endsWith(usdzFileName)) {
-              matchedUsdzFile = usdzFile;
-              print('🏠 FloorPlan: ✅ Found exact matching USDZ file: $usdzFile');
-              break;
-            }
-          }
-          
-          // If no exact match, try fuzzy matching based on timestamp prefix
-          if (matchedUsdzFile == null && usdzFiles.isNotEmpty) {
-            print('🏠 FloorPlan: No exact match, trying fuzzy match...');
-            final jsonTimestamp = jsonFileName.replaceAll('room_scan_', '').replaceAll('.json', '');
-            print('🏠 FloorPlan: JSON timestamp: $jsonTimestamp');
-            
-            // Try to find USDZ with similar timestamp (first 10 digits match)
-            final timestampPrefix = jsonTimestamp.length >= 10 ? jsonTimestamp.substring(0, 10) : jsonTimestamp;
-            
-            for (final usdzFile in usdzFiles) {
-              final usdzName = usdzFile.split('/').last;
-              final usdzTimestamp = usdzName.replaceAll('room_scan_', '').replaceAll('.usdz', '');
-              print('🏠 FloorPlan: Checking USDZ timestamp: $usdzTimestamp');
-              
-              if (usdzTimestamp.startsWith(timestampPrefix)) {
-                matchedUsdzFile = usdzFile;
-                print('🏠 FloorPlan: ✅ Found fuzzy matching USDZ file: $usdzFile');
-                print('🏠 FloorPlan: Timestamp match: JSON=$jsonTimestamp, USDZ=$usdzTimestamp');
-                break;
-              }
-            }
-          }
-          
-          if (matchedUsdzFile != null) {
-            print('🏠 FloorPlan: Using USDZ file: $matchedUsdzFile');
-            
-            // Also update the JSON path to the current app directory
-            final currentJsonPath = matchedUsdzFile.replaceAll('.usdz', '.json');
-            
-            // Automatically update both JSON and USDZ paths (use stored ID if available)
-            if (storedFloorPlanId != null) {
-              try {
-                await FloorPlanStorageService.updateFloorPlanPaths(
-                  storedFloorPlanId,
-                  currentJsonPath,
-                  usdzFilePath: matchedUsdzFile,
-                );
-                print('🏠 FloorPlan: ✅ Automatically saved JSON and USDZ paths to database (ID: $storedFloorPlanId)');
-                print('🏠 FloorPlan:    JSON: $currentJsonPath');
-                print('🏠 FloorPlan:    USDZ: $matchedUsdzFile');
-              } catch (e) {
-                print('🏠 FloorPlan: ⚠️ Could not save paths: $e');
-              }
-            } else {
-              print('🏠 FloorPlan: ⚠️ No stored floor plan ID found, cannot save paths');
-            }
-            
-            return matchedUsdzFile;
-          }
-          
-          // If no match found, log available files for debugging
-          if (usdzFiles.isNotEmpty) {
-            print('🏠 FloorPlan: No matching USDZ file found');
-            print('🏠 FloorPlan: Available USDZ files:');
-            for (final file in usdzFiles) {
-              print('  - ${file.split('/').last}');
-            }
-          }
-        }
-      }
-    } catch (e) {
-      print('🏠 FloorPlan: Error searching for USDZ file: $e');
+    } catch (_) {
+      storedPlan = null;
     }
-    
+
+    final metadataUsdz = floorPlan.metadata?['usdzFilePath'] as String?;
+    final candidatePaths = <String?>[
+      storedPlan?.usdzFilePath,
+      metadataUsdz,
+      'floor_plans/${floorPlan.id}/model.usdz',
+    ];
+
+    for (final candidate in candidatePaths) {
+      if (candidate == null || candidate.isEmpty) continue;
+      final resolved = await FloorPlanStorageService.resolveStoredPath(candidate);
+      if (resolved != null && await File(resolved).exists()) {
+        if (storedPlan != null) {
+          await FloorPlanStorageService.addUsdzPathToExistingScan(
+            storedPlan.id,
+            resolved,
+          );
+        }
+        return resolved;
+      }
+    }
+
     print('🏠 FloorPlan: No USDZ file found for floor plan: ${floorPlan.name}');
     return null;
   }
@@ -1192,6 +1036,8 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
         return 'Manual Entry';
       case FloorPlanSource.imported:
         return 'Imported';
+      case FloorPlanSource.roomPlan:
+        return 'Apple RoomPlan';
     }
   }
 

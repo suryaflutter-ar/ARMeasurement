@@ -149,6 +149,7 @@ enum FloorPlanSource {
   photoProcessing,
   manual,
   imported,
+  roomPlan,
 }
 
 class ProcessingResult {

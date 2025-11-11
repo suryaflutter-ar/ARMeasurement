@@ -103,7 +103,10 @@ class AppStateBloc extends Bloc<AppStateEvent, AppState> {
     SetCurrentScreen event,
     Emitter<AppState> emit,
   ) {
-    emit(state.copyWith(currentScreen: event.screen));
+    emit(state.copyWith(
+      currentScreen: event.screen,
+      isLoading: false,
+    ));
   }
 
   void _onSetProcessingStatus(

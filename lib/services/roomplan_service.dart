@@ -1796,6 +1796,17 @@ class RoomPlanService {
     _measurementController.add(_currentMeasurements);
   }
 
+  /// Force reset all state for clean restart
+  static void forceReset() {
+    _isScanning = false;
+    _currentMeasurements.clear();
+    _currentRoom = null;
+    _currentJsonPath = null;
+    _currentUsdzPath = null;
+    _measurementController.add(_currentMeasurements);
+    _statusController.add('RoomPlan state reset - ready for new scan');
+  }
+
   /// Log JSON structure for debugging
   static void _logJSONStructure(dynamic data, {int depth = 0, int maxDepth = 3}) {
     if (depth > maxDepth) return;

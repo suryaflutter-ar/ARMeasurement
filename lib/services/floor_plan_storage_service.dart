@@ -12,6 +12,119 @@ class FloorPlanStorageService {
   static const String _recentPlansKey = 'recent_floor_plans';
   static const int _maxRecentPlans = 10;
 
+  static Future<({String? jsonPath, String? usdzPath})> _persistPlanAssets({
+    required String planId,
+    String? jsonSourcePath,
+    String? usdzSourcePath,
+  }) async {
+    final docsDir = await getApplicationDocumentsDirectory();
+    final docsPath = docsDir.path;
+    final planDir = Directory('${docsPath}/floor_plans/$planId');
+    await planDir.create(recursive: true);
+
+    String? jsonRelative;
+    String? usdzRelative;
+
+    if (jsonSourcePath != null && jsonSourcePath.isNotEmpty) {
+      final resolvedJson = await _resolveStoredPath(jsonSourcePath);
+      if (resolvedJson != null) {
+        final jsonSourceFile = File(resolvedJson);
+        if (await jsonSourceFile.exists()) {
+          final jsonDest = File('${planDir.path}/floorplan.json');
+          await jsonSourceFile.copy(jsonDest.path);
+          jsonRelative = _relativePathFromDocuments(docsPath, jsonDest.path);
+        }
+      }
+    }
+
+    if (usdzSourcePath != null && usdzSourcePath.isNotEmpty) {
+      final resolvedUsdz = await _resolveStoredPath(usdzSourcePath);
+      if (resolvedUsdz != null) {
+        final usdzSourceFile = File(resolvedUsdz);
+        if (await usdzSourceFile.exists()) {
+          final usdzDest = File('${planDir.path}/model.usdz');
+          await usdzSourceFile.copy(usdzDest.path);
+          usdzRelative = _relativePathFromDocuments(docsPath, usdzDest.path);
+        }
+      }
+    }
+
+    return (jsonPath: jsonRelative, usdzPath: usdzRelative);
+  }
+
+  static String _relativePathFromDocuments(String documentsPath, String absolutePath) {
+    if (absolutePath.startsWith(documentsPath)) {
+      final relative = absolutePath.substring(documentsPath.length);
+      if (relative.startsWith('/')) {
+        return relative.substring(1);
+      }
+      return relative;
+    }
+    return absolutePath;
+  }
+
+  static Future<String?> _resolveStoredPath(String? storedPath) async {
+    if (storedPath == null || storedPath.isEmpty) {
+      return null;
+    }
+
+    final docsDir = await getApplicationDocumentsDirectory();
+    final docsPath = docsDir.path;
+
+    Future<String?> searchByFileName(String fileName) async {
+      final searchDirs = [
+        Directory('${docsPath}/floor_plans'),
+        Directory('${docsPath}/RoomDataScans'),
+      ];
+      for (final dir in searchDirs) {
+        if (await dir.exists()) {
+          final entities = dir.listSync(recursive: true, followLinks: false);
+          for (final entity in entities) {
+            if (entity is File && entity.path.split('/').last == fileName) {
+              return entity.path;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // Already absolute path
+    if (storedPath.startsWith('/')) {
+      final candidate = File(storedPath);
+      if (await candidate.exists()) {
+        return candidate.path;
+      }
+
+      if (storedPath.contains('/Documents/')) {
+        final suffix = storedPath.split('/Documents/').last;
+        final reconstructed = '$docsPath/$suffix';
+        if (await File(reconstructed).exists()) {
+          return reconstructed;
+        }
+      }
+
+      final fileName = storedPath.split('/').last;
+      final resolved = await searchByFileName(fileName);
+      if (resolved != null) {
+        return resolved;
+      }
+
+      return storedPath;
+    }
+
+    final absoluteCandidate = '$docsPath/$storedPath';
+    if (await File(absoluteCandidate).exists()) {
+      return absoluteCandidate;
+    }
+
+    final fileName = storedPath.split('/').last;
+    final resolved = await searchByFileName(fileName);
+    return resolved ?? absoluteCandidate;
+  }
+
+  static Future<String?> resolveStoredPath(String? storedPath) => _resolveStoredPath(storedPath);
+
   /// Save a floor plan to local storage
   static Future<bool> saveFloorPlan(FloorPlan floorPlan, {String? jsonFilePath, String? usdzFilePath}) async {
     try {
@@ -26,36 +139,30 @@ class FloorPlanStorageService {
       print('💾 FloorPlanStorage: USDZ Path is empty: ${usdzFilePath?.isEmpty ?? true}');
       
       // Get the application documents directory
-      final directory = await getApplicationDocumentsDirectory();
-      final floorPlansDir = Directory('${directory.path}/floor_plans');
-      
-      // Create floor plans directory if it doesn't exist
-      if (!await floorPlansDir.exists()) {
-        await floorPlansDir.create(recursive: true);
-      }
-      
-      // No need to save processed floor plan - we always load from JSON
-      print('💾 FloorPlanStorage: Skipping processed floor plan save - will always load from JSON');
-      
-      // Store full absolute paths (no conversion needed)
-      String? finalJsonPath = jsonFilePath;
-      String? finalUsdzPath = usdzFilePath;
-      
-      // Validate paths
+      // Persist assets into app sandbox structure to ensure stability across launches
+      final persistedPaths = await _persistPlanAssets(
+        planId: floorPlan.id,
+        jsonSourcePath: jsonFilePath,
+        usdzSourcePath: usdzFilePath,
+      );
+
+      final finalJsonPath = persistedPaths.jsonPath;
+      final finalUsdzPath = persistedPaths.usdzPath;
+
       if (finalJsonPath == null || finalJsonPath.isEmpty) {
-        print('💾 FloorPlanStorage: ❌ No JSON file path provided - cannot save floor plan');
+        print('💾 FloorPlanStorage: ❌ Unable to persist JSON file - cannot save floor plan');
         return false;
       }
-      
-      print('💾 FloorPlanStorage: Storing full JSON path: $finalJsonPath');
-      print('💾 FloorPlanStorage: Storing full USDZ path: $finalUsdzPath');
-      
+
+      print('💾 FloorPlanStorage: Stored JSON at: $finalJsonPath');
+      print('💾 FloorPlanStorage: Stored USDZ at: $finalUsdzPath');
+
       await _addToRecentPlans(
         floorPlan.id, 
         floorPlan.name, 
         floorPlan.createdAt,
-        finalJsonPath, // Store full absolute path
-        finalUsdzPath ?? '', // Store full absolute USDZ path or empty string
+        finalJsonPath,
+        finalUsdzPath ?? '',
         floorPlan.source,
       );
       
@@ -98,55 +205,7 @@ class FloorPlanStorageService {
       print('💾 FloorPlanStorage: ===== LOADING FROM IPAD JSON FILE PATH =====');
       print('💾 FloorPlanStorage: Original JSON file path: $jsonFilePath');
       
-      // Try to resolve the file path - handle both absolute and relative paths
-      String resolvedPath = jsonFilePath;
-      
-      // NEW: If path is just a filename (no slashes), search for it in RoomDataScans
-      if (!jsonFilePath.contains('/')) {
-        print('💾 FloorPlanStorage: Path is just a filename, searching in RoomDataScans...');
-        final directory = await getApplicationDocumentsDirectory();
-        final roomDataDir = Directory('${directory.path}/RoomDataScans');
-        
-        if (await roomDataDir.exists()) {
-          final searchPath = '${roomDataDir.path}/$jsonFilePath';
-          if (await File(searchPath).exists()) {
-            resolvedPath = searchPath;
-            print('💾 FloorPlanStorage: ✅ Found file at: $resolvedPath');
-          } else {
-            print('💾 FloorPlanStorage: ❌ File not found in RoomDataScans: $searchPath');
-          }
-        }
-      }
-      
-      // If it's an absolute path that doesn't exist, try to find the file by name
-      if (jsonFilePath.startsWith('/var/mobile/Containers/')) {
-        final fileName = jsonFilePath.split('/').last;
-        print('💾 FloorPlanStorage: Detected absolute path, extracting filename: $fileName');
-        
-        // Try to find the file in the current application directory
-        try {
-          final directory = await getApplicationDocumentsDirectory();
-          final roomDataDir = Directory('${directory.path}/RoomDataScans');
-          if (await roomDataDir.exists()) {
-            final files = await roomDataDir.list().toList();
-            final jsonFiles = files.where((f) => f.path.endsWith('.json')).toList();
-            print('💾 FloorPlanStorage: Available JSON files: ${jsonFiles.map((f) => f.path.split('/').last).join(', ')}');
-            
-            // Find the file with the same name
-            final matchingFile = jsonFiles.firstWhere(
-              (f) => f.path.split('/').last == fileName,
-              orElse: () => jsonFiles.isNotEmpty ? jsonFiles.first : File(''),
-            );
-            
-            if (matchingFile.path.isNotEmpty) {
-              resolvedPath = matchingFile.path;
-              print('💾 FloorPlanStorage: ✅ Found matching file: $resolvedPath');
-            }
-          }
-        } catch (e) {
-          print('💾 FloorPlanStorage: Error finding file by name: $e');
-        }
-      }
+      final resolvedPath = await _resolveStoredPath(jsonFilePath) ?? jsonFilePath;
       
       print('💾 FloorPlanStorage: Resolved JSON file path: $resolvedPath');
       print('💾 FloorPlanStorage: File exists: ${await File(resolvedPath).exists()}');
@@ -342,6 +401,17 @@ class FloorPlanStorageService {
       print('💾 FloorPlanStorage: New JSON Path: $jsonFilePath');
       print('💾 FloorPlanStorage: New USDZ Path: $usdzFilePath');
       
+      final persisted = await _persistPlanAssets(
+        planId: floorPlanId,
+        jsonSourcePath: jsonFilePath,
+        usdzSourcePath: usdzFilePath,
+      );
+
+      if (persisted.jsonPath == null || persisted.jsonPath!.isEmpty) {
+        print('💾 FloorPlanStorage: ❌ Unable to persist JSON file for plan $floorPlanId');
+        return false;
+      }
+
       final prefs = await SharedPreferences.getInstance();
       final recentPlansJson = prefs.getString(_recentPlansKey);
       
@@ -364,8 +434,8 @@ class FloorPlanStorageService {
             id: recentPlans[i].id,
             name: recentPlans[i].name,
             createdAt: recentPlans[i].createdAt,
-            jsonFilePath: jsonFilePath,
-            usdzFilePath: usdzFilePath ?? recentPlans[i].usdzFilePath,
+            jsonFilePath: persisted.jsonPath!,
+            usdzFilePath: persisted.usdzPath ?? recentPlans[i].usdzFilePath,
             source: recentPlans[i].source,
           );
           found = true;
@@ -400,6 +470,16 @@ class FloorPlanStorageService {
       print('💾 FloorPlanStorage: ===== ADDING USDZ PATH TO EXISTING SCAN =====');
       print('💾 FloorPlanStorage: Floor Plan ID: $floorPlanId');
       print('💾 FloorPlanStorage: USDZ Path: $usdzFilePath');
+
+      final persistedUsdz = await _persistPlanAssets(
+        planId: floorPlanId,
+        usdzSourcePath: usdzFilePath,
+      );
+
+      if (persistedUsdz.usdzPath == null || persistedUsdz.usdzPath!.isEmpty) {
+        print('💾 FloorPlanStorage: ❌ Unable to persist USDZ file for plan $floorPlanId');
+        return false;
+      }
       
       final prefs = await SharedPreferences.getInstance();
       final recentPlansJson = prefs.getString(_recentPlansKey);
@@ -424,7 +504,7 @@ class FloorPlanStorageService {
             name: recentPlans[i].name,
             createdAt: recentPlans[i].createdAt,
             jsonFilePath: recentPlans[i].jsonFilePath,
-            usdzFilePath: usdzFilePath,
+            usdzFilePath: persistedUsdz.usdzPath!,
             source: recentPlans[i].source,
           );
           found = true;

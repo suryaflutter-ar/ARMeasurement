@@ -1,16 +1,22 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_state.dart';
 import '../bloc/app_state_event.dart';
 import '../models/device_capabilities.dart';
 import '../models/floor_plan.dart';
+import '../services/roomplan_service.dart';
 import '../services/floor_plan_storage_service.dart';
 import 'ar_measurement_screen.dart';
 import 'roomplan_screen.dart';
 import 'photo_capture_screen.dart';
 import 'floor_plan_screen.dart';
+import '../lidar_scanner.dart';
+import 'usdz_file_viewer.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,14 +25,205 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  StreamSubscription<dynamic>? _lidarEventSubscription;
+  bool _isLidarScanActive = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _listenForLidarEvents();
     // Set current screen to home
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AppStateBloc>().add(const SetCurrentScreen(AppScreen.home));
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh recent scans when returning to home screen
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _lidarEventSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _listenForLidarEvents() {
+    _lidarEventSubscription?.cancel();
+    _lidarEventSubscription = LidarScanner.scanningEvents.listen(
+      _handleLidarEvent,
+      onError: (error) {
+        if (!mounted) return;
+        setState(() {
+          _isLidarScanActive = false;
+        });
+        _showSnack('LiDAR event error: $error', background: Colors.red);
+      },
+    );
+  }
+
+  void _handleLidarEvent(dynamic event) {
+    if (!mounted) {
+      return;
+    }
+
+    if (event is Map) {
+      final type = event['type']?.toString() ?? '';
+      final mode = event['mode']?.toString() ?? 'normal';
+      switch (type) {
+        case 'scanStarted':
+          setState(() {
+            _isLidarScanActive = true;
+          });
+          _showSnack(
+            mode == 'advanced'
+                ? 'Advanced LiDAR scan started'
+                : 'LiDAR scan started',
+            background: Colors.black87,
+          );
+          break;
+        case 'exportCompleted':
+          setState(() {
+            _isLidarScanActive = false;
+          });
+          final path = event['path']?.toString() ?? '';
+          unawaited(_handleExportedFile(path, mode: mode));
+          break;
+        case 'exportFailed':
+          setState(() {
+            _isLidarScanActive = false;
+          });
+          final message = event['message']?.toString() ?? 'Unknown error';
+          _showSnack('Export failed: $message', background: Colors.red);
+          break;
+        case 'exportUnknown':
+          setState(() {
+            _isLidarScanActive = false;
+          });
+          _showSnack('Scan finished with unknown result', background: Colors.orange);
+          break;
+        default:
+          break;
+      }
+    } else if (event is String) {
+      if (event == 'stopped') {
+        setState(() {
+          _isLidarScanActive = false;
+        });
+      } else if (event == 'started') {
+        setState(() {
+          _isLidarScanActive = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleExportedFile(String path, {required String mode}) async {
+    if (!mounted) return;
+
+    if (path.isEmpty) {
+      _showSnack('Export failed: empty path', background: Colors.red);
+      return;
+    }
+
+    final fileName = path.split('/').isNotEmpty ? path.split('/').last : path;
+    final lowerPath = path.toLowerCase();
+
+    if (lowerPath.endsWith('.usdz')) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => USDZFileViewer(
+            usdzFilePath: path,
+            fileName: fileName,
+          ),
+        ),
+      );
+    } else if (lowerPath.endsWith('.zip')) {
+      try {
+        await OpenFilex.open(path);
+        _showSnack('Advanced package saved: $fileName', background: Colors.green);
+      } catch (e) {
+        _showSnack('Could not open package: $e', background: Colors.orange);
+      }
+    } else {
+      _showSnack('Export completed: $fileName', background: Colors.green);
+    }
+  }
+
+  void _showSnack(String message, {Color background = Colors.black87}) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: background,
+      ),
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _launchLiDARScan({required bool advanced}) async {
+    if (_isLidarScanActive) {
+      _showSnack(
+        'A LiDAR scan is already in progress',
+        background: Colors.orange,
+      );
+      return;
+    }
+
+    try {
+      await LidarScanner.setAdvancedMode(advanced);
+      await LidarScanner.setFusionMode(true);
+      await LidarScanner.startScan();
+      if (!mounted) return;
+      setState(() {
+        _isLidarScanActive = true;
+      });
+      _showSnack(
+        advanced
+            ? 'Launching advanced LiDAR scan...'
+            : 'Launching LiDAR scan...',
+        background: Colors.black87,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLidarScanActive = false;
+      });
+      _showSnack('Error starting LiDAR scan: $e', background: Colors.red);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    
+    // Reset RoomPlan state when app goes to background or becomes inactive
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      RoomPlanService.forceReset();
+    }
   }
 
   @override
@@ -44,9 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 builder: (context, state) => _buildDeviceCapabilities(state),
               ),
               const SizedBox(height: 32),
-              BlocBuilder<AppStateBloc, AppState>(
-                builder: (context, state) => _buildMeasurementOptions(state),
-              ),
+              _buildScanningOptions(),
               const SizedBox(height: 32),
               _buildRecentScansSection(),
             ],
@@ -262,69 +457,77 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildMeasurementOptions(AppState appState) {
+  Widget _buildScanningOptions() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Measurement Options',
+          'Scanning Options',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 16),
-        appState.isLoadingCapabilities 
-          ? const Center(child: CircularProgressIndicator())
-          : appState.capabilitiesError != null
-            ? const SizedBox.shrink()
-            : appState.deviceCapabilities != null 
-              ? Column(
-            children: [
-              // AR Measurement - Auto-detects best available sensors
-              _buildMeasurementCard(
-                'AR Measurement',
-                _getARMeasurementDescription(appState.deviceCapabilities!),
-                Icons.view_in_ar,
-                const Color(0xFF6366F1),
-                () => _startARMeasurement(), // Auto-detect best mode
-                _getARMeasurementLabel(appState.deviceCapabilities!),
-                isEnabled: true, // Always enabled - will auto-detect capabilities
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 768;
+            final buttons = [
+              _buildScanButton(
+                title: 'Quick Scan',
+                description: 'Fast 3D room model\nClean USDZ + JSON\n2-3 minutes',
+                icon: Icons.speed,
+                color: const Color(0xFF10B981),
+                onTap: () => _startQuickScan(),
               ),
-              const SizedBox(height: 16),
-              
-              // Photo Processing - Always enabled
-              _buildMeasurementCard(
-                'Photo Processing',
-                'Capture photos and let AI create your floor plan',
-                Icons.photo_camera,
-                const Color(0xFFF59E0B),
-                () => _startPhotoCapture(),
-                'UNIVERSAL',
-                isEnabled: true, // Always enabled
+              _buildScanButton(
+                title: 'Detailed Scan',
+                description: 'Real-time mesh model\nEnhanced USDZ + JSON\n5-7 minutes',
+                icon: Icons.precision_manufacturing,
+                color: const Color(0xFF6366F1),
+                onTap: () => _startDetailedScan(),
               ),
-            ],
-          )
-              : const SizedBox.shrink(),
+            ];
+
+            if (isWide) {
+              return Row(
+                children: [
+                  Expanded(child: buttons[0]),
+                  const SizedBox(width: 16),
+                  Expanded(child: buttons[1]),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                buttons[0],
+                const SizedBox(height: 16),
+                buttons[1],
+              ],
+            );
+          },
+        ),
+        
+        const SizedBox(height: 24),
       ],
     );
   }
 
-  Widget _buildMeasurementCard(
-    String title,
-    String description,
-    IconData icon,
-    Color color,
-    VoidCallback? onTap,
-    String? badge, {
-    bool isEnabled = true,
-    String? disabledReason,
+  Widget _buildScanButton({
+    required String title,
+    required String description,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
   }) {
-    final effectiveColor = isEnabled ? color : Colors.grey;
-    
     return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: InkWell(
-        onTap: isEnabled ? onTap : null,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -337,115 +540,39 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: effectiveColor.withOpacity(isEnabled ? 0.1 : 0.05),
+                      color: color.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      icon, 
-                      color: effectiveColor, 
+                      icon,
+                      color: color,
                       size: 24,
                     ),
                   ),
                   const Spacer(),
-                  if (badge != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: effectiveColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        badge,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  if (!isEnabled)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'NOT SUPPORTED',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                  Icon(
+                    Icons.arrow_forward,
+                    color: color,
+                    size: 20,
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
               Text(
                 title,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: isEnabled ? null : Colors.grey.shade600,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
                 description,
                 style: TextStyle(
-                  color: isEnabled ? Colors.grey.shade600 : Colors.grey.shade500,
+                  color: Colors.grey.shade600,
                   height: 1.4,
+                  fontSize: 14,
                 ),
-              ),
-              if (!isEnabled && disabledReason != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.orange.shade200),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 16,
-                        color: Colors.orange.shade700,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          disabledReason,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.orange.shade700,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Spacer(),
-                  Icon(
-                    isEnabled ? Icons.arrow_forward : Icons.block,
-                    color: effectiveColor,
-                    size: 20,
-                  ),
-                ],
               ),
             ],
           ),
@@ -454,6 +581,193 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _startQuickScan() async {
+    try {
+      // Force stop any existing scanning and reset state
+      await RoomPlanService.stopScanning();
+      RoomPlanService.forceReset();
+      
+      // Set measurement mode
+      context.read<AppStateBloc>().add(const SetMeasurementMode(MeasurementMode.roomPlan));
+      
+      // Check if already initialized, if not initialize
+      if (!RoomPlanService.isInitialized) {
+        final initialized = await RoomPlanService.initialize();
+        if (!initialized) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('RoomPlan initialization failed'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+          return;
+        }
+      }
+      
+      // Start scanning directly
+      final scanStarted = await RoomPlanService.startScanning();
+      if (!scanStarted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to start scanning - try again'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+      
+      // Listen for scan completion and cancellation
+      RoomPlanService.statusStream.listen((status) {
+        print('🔍 RoomPlan Status: $status');
+        if (status.contains('completed') || status.contains('finished')) {
+          Future.delayed(const Duration(seconds: 2), () {
+            if (mounted) {
+              _generateFloorPlanFromRoomPlan();
+            }
+          });
+        } else if (status.contains('cancelled') || status.contains('stopped') || status.contains('failed')) {
+          // Handle cancellation - reset state for next scan
+          RoomPlanService.forceReset();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Scan cancelled - ready for next scan'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+        }
+      });
+      
+    } catch (e) {
+      // Reset state on error
+      await RoomPlanService.stopScanning();
+      RoomPlanService.forceReset();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error starting scan: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _generateFloorPlanFromRoomPlan() async {
+    try {
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+
+      // Get the room data from RoomPlan service
+      final room = RoomPlanService.getCurrentRoom();
+      
+      if (room == null) {
+        throw Exception('No room detected from RoomPlan scan');
+      }
+      
+      // Create a floor plan with the detected room
+      final floorPlan = FloorPlan(
+        id: 'roomplan_${DateTime.now().millisecondsSinceEpoch}',
+        name: 'Quick Scan ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+        rooms: [room],
+        totalArea: room.area,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        source: FloorPlanSource.roomPlan,
+        metadata: {
+          'jsonFilePath': await RoomPlanService.getJsonFilePath() ?? '',
+          'usdzFilePath': await RoomPlanService.getUsdzFilePath() ?? '',
+        },
+      );
+      
+      // Update app state with the floor plan
+      context.read<AppStateBloc>().add(SetCurrentFloorPlan(floorPlan));
+      
+      // Save to recent scans storage
+      final jsonPath = floorPlan.metadata?['jsonFilePath'] as String? ?? '';
+      final usdzPath = floorPlan.metadata?['usdzFilePath'] as String? ?? '';
+      await FloorPlanStorageService.saveFloorPlan(
+        floorPlan,
+        jsonFilePath: jsonPath,
+        usdzFilePath: usdzPath,
+      );
+      
+      // Hide loading indicator
+      if (mounted) {
+        Navigator.of(context).pop();
+        
+        // Navigate to floor plan screen with proper back navigation
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const FloorPlanScreen(),
+            settings: const RouteSettings(name: '/floor-plan'),
+          ),
+        );
+      }
+    } catch (e) {
+      // Hide loading indicator
+      if (mounted) {
+        Navigator.of(context).pop();
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error generating floor plan: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+
+
+
+  void _startDetailedScan() async {
+    if (!mounted) return;
+
+    final selection = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.view_in_ar),
+                title: const Text('Normal scan'),
+                subtitle: const Text('Export USDZ locally on device'),
+                onTap: () => Navigator.of(context).pop(false),
+              ),
+              ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: const Text('Advanced scan'),
+                subtitle: const Text('Generate OBJ/MTL + textures ZIP for server'),
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (selection == null) {
+      return;
+    }
+
+    await _launchLiDARScan(advanced: selection);
+  }
 
   String _getModeDisplayName(MeasurementMode mode) {
     switch (mode) {
@@ -589,28 +903,35 @@ class _HomeScreenState extends State<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Recent Scans',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
+            const Expanded(
+              child: Text(
+                'Recent Scans',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: () => _clearAllFloorPlans(),
-                  icon: const Icon(Icons.clear_all, size: 16),
-                  label: const Text('Clear Cache'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _showAllScans(),
-                  icon: const Icon(Icons.arrow_forward, size: 16),
-                  label: const Text('View All'),
-                ),
-              ],
+            Flexible(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _clearAllFloorPlans(),
+                    icon: const Icon(Icons.clear_all, size: 16),
+                    label: const Text('Clear Cache'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _showAllScans(),
+                    icon: const Icon(Icons.arrow_forward, size: 16),
+                    label: const Text('View All'),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -618,6 +939,16 @@ class _HomeScreenState extends State<HomeScreen> {
         FutureBuilder<List<RecentFloorPlan>>(
           future: FloorPlanStorageService.getRecentFloorPlans(),
           builder: (context, snapshot) {
+            print('🔍 Recent Scans Debug: Connection state: ${snapshot.connectionState}');
+            print('🔍 Recent Scans Debug: Has data: ${snapshot.hasData}');
+            print('🔍 Recent Scans Debug: Has error: ${snapshot.hasError}');
+            if (snapshot.hasError) {
+              print('🔍 Recent Scans Debug: Error: ${snapshot.error}');
+            }
+            if (snapshot.hasData) {
+              print('🔍 Recent Scans Debug: Data count: ${snapshot.data?.length ?? 0}');
+            }
+            
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
                 child: Padding(
@@ -849,25 +1180,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
       FloorPlan? floorPlan;
 
-      // Always load from JSON file path (no cached version needed)
-      String jsonFilePath = recentPlan.jsonFilePath;
-      
-      // If no JSON path stored, update existing record with iPad JSON path
-      if (jsonFilePath.isEmpty) {
-        _addDebugLog('📁 No JSON path stored - updating existing record with iPad JSON path');
-        
-        // Use the iPad JSON file path for this existing record
-        final directory = await getApplicationDocumentsDirectory();
-        jsonFilePath = '${directory.path}/RoomDataScans/room_scan_1759494769.json';
-        final usdzFilePath = '${directory.path}/RoomDataScans/room_scan_1759494769.usdz';
-        _addDebugLog('📁 Updated JSON path: $jsonFilePath');
-        _addDebugLog('📁 Updated USDZ path: $usdzFilePath');
-        
-        // Update the existing record with the JSON and USDZ paths
-        await FloorPlanStorageService.updateFloorPlanPaths(floorPlanId, jsonFilePath, usdzFilePath: usdzFilePath);
-        _addDebugLog('✅ Updated existing floor plan record with JSON and USDZ paths');
+      // Resolve JSON path to absolute location
+      String? jsonFilePath = recentPlan.jsonFilePath.isNotEmpty
+          ? await FloorPlanStorageService.resolveStoredPath(recentPlan.jsonFilePath)
+          : null;
+
+      if (jsonFilePath == null || !await File(jsonFilePath).exists()) {
+        _addDebugLog('📁 Stored JSON path missing or invalid, attempting fallback resolution…');
+        final fallbackRelative = 'floor_plans/$floorPlanId/floorplan.json';
+        final fallbackResolved = await FloorPlanStorageService.resolveStoredPath(fallbackRelative);
+        if (fallbackResolved != null && await File(fallbackResolved).exists()) {
+          jsonFilePath = fallbackResolved;
+          await FloorPlanStorageService.updateFloorPlanPaths(
+            floorPlanId,
+            fallbackResolved,
+          );
+          _addDebugLog('✅ Fallback JSON path resolved and stored.');
+        }
       }
-      
+
+      if (jsonFilePath == null || !await File(jsonFilePath).exists()) {
+        Navigator.of(context).pop();
+        _showErrorDialog('Floor plan JSON file could not be found. Please rescan or regenerate.');
+        return;
+      }
+
       _addDebugLog('🔄 ===== LOADING FLOOR PLAN FROM JSON =====');
       _addDebugLog('🔄 Floor Plan ID: $floorPlanId');
       _addDebugLog('🔄 Floor Plan Name: ${recentPlan.name}');

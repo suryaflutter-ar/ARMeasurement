@@ -13,6 +13,7 @@ class Room {
   final Vector2 center;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final Map<String, dynamic>? meshData;
 
   Room({
     required this.id,
@@ -26,6 +27,7 @@ class Room {
     required this.center,
     required this.createdAt,
     required this.updatedAt,
+    this.meshData,
   });
 
   Map<String, dynamic> toJson() {
@@ -44,6 +46,7 @@ class Room {
       },
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
+      'meshData': meshData,
     };
   }
 
@@ -71,6 +74,7 @@ class Room {
       ),
       createdAt: DateTime.parse(json['createdAt']),
       updatedAt: DateTime.parse(json['updatedAt']),
+      meshData: json['meshData'],
     );
   }
 
@@ -86,6 +90,7 @@ class Room {
     Vector2? center,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Map<String, dynamic>? meshData,
   }) {
     return Room(
       id: id ?? this.id,
@@ -99,6 +104,7 @@ class Room {
       center: center ?? this.center,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      meshData: meshData ?? this.meshData,
     );
   }
 

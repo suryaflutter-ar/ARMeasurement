@@ -886,8 +886,6 @@ class _ARMeasurementScreenState extends State<ARMeasurementScreen> {
     }
     
     // Log detailed scan analysis
-    _logDetailedScanAnalysis();
-    
     setState(() => _isScanning = false);
     
     if (_useSensorFusion) {
@@ -1462,78 +1460,6 @@ class _ARMeasurementScreenState extends State<ARMeasurementScreen> {
     if (filteredCount > 0) {
       _addDebugLog('Filtered $filteredCount duplicate points: ${_measurementPoints.length} unique points remaining');
     }
-  }
-
-  int _calculateCornersFromWalls() {
-    final wallPoints = _measurementPoints.where((p) => p.type == MeasurementType.wall).toList();
-    if (wallPoints.length < 3) return 0;
-    
-    // Simple corner detection: find points where walls would intersect
-    // This is a basic implementation - in reality, you'd need more sophisticated geometry
-    final Set<String> cornerPositions = {};
-    
-    for (int i = 0; i < wallPoints.length; i++) {
-      for (int j = i + 1; j < wallPoints.length; j++) {
-        final p1 = wallPoints[i].position;
-        final p2 = wallPoints[j].position;
-        
-        // Check if points are close enough to form a corner (within 0.5m)
-        final distance = (p1 - p2).length;
-        if (distance < 0.5) {
-          final cornerKey = '${(p1.x + p2.x) / 2},${(p1.y + p2.y) / 2},${(p1.z + p2.z) / 2}';
-          cornerPositions.add(cornerKey);
-        }
-      }
-    }
-    
-    return cornerPositions.length;
-  }
-
-  void _logDetailedScanAnalysis() {
-    if (_measurementPoints.isEmpty) {
-      _addDebugLog('=== SCAN ANALYSIS ===');
-      _addDebugLog('No points detected - scan incomplete');
-      _addDebugLog('====================');
-      return;
-    }
-    
-    _addDebugLog('=== SCAN ANALYSIS ===');
-    _addDebugLog('Total points: ${_measurementPoints.length}');
-    
-    // Analyze point distribution
-    final xValues = _measurementPoints.map((p) => p.position.x).toList();
-    final yValues = _measurementPoints.map((p) => p.position.y).toList();
-    final zValues = _measurementPoints.map((p) => p.position.z).toList();
-    
-    _addDebugLog('X range: ${xValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${xValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)}');
-    _addDebugLog('Y range: ${yValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${yValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)}');
-    _addDebugLog('Z range: ${zValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${zValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)}');
-    
-    // Check for room-like structure
-    final wallCount = _measurementPoints.where((p) => p.type == MeasurementType.wall).length;
-    final cornerCount = _measurementPoints.where((p) => p.type == MeasurementType.corner).length;
-    final doorCount = _measurementPoints.where((p) => p.type == MeasurementType.door).length;
-    final windowCount = _measurementPoints.where((p) => p.type == MeasurementType.window).length;
-    
-    // Calculate corners from wall intersections (if no explicit corners detected)
-    final calculatedCorners = _calculateCornersFromWalls();
-    final totalCorners = cornerCount + calculatedCorners;
-    
-    final hasEnoughWalls = wallCount >= 3;
-    final hasCorners = totalCorners > 0;
-    
-    _addDebugLog('Room structure analysis:');
-    _addDebugLog('  Walls: $wallCount (${hasEnoughWalls ? 'GOOD' : 'NEEDS MORE'})');
-    _addDebugLog('  Corners: $totalCorners (${hasCorners ? 'GOOD' : 'NEEDS MORE'})');
-    _addDebugLog('  Doors: $doorCount');
-    _addDebugLog('  Windows: $windowCount');
-    _addDebugLog('  Overall: ${hasEnoughWalls && hasCorners ? 'GOOD ROOM STRUCTURE' : 'NEEDS MORE SCANNING'}');
-    
-    // Calculate scan quality
-    final scanQuality = _calculateScanningQuality();
-    _addDebugLog('Scan quality: ${(scanQuality * 100).toStringAsFixed(1)}%');
-    
-    _addDebugLog('====================');
   }
 
   double _calculateScanningQuality() {

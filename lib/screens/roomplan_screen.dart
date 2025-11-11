@@ -171,22 +171,19 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
       _addDebugLog('📁 USDZ path is null: ${usdzPath == null}');
       _addDebugLog('📁 USDZ path is empty: ${usdzPath?.isEmpty ?? true}');
       
-      // Only use iPad file storage JSON file - no assets fallback
-      String? finalJsonPath = jsonPath;
-      String? finalUsdzPath = usdzPath;
-      if (finalJsonPath == null || finalJsonPath.isEmpty) {
+      if (jsonPath == null || jsonPath.isEmpty) {
         _addDebugLog('❌ RoomPlan service did not provide JSON file path');
-        _addDebugLog('❌ Cannot save floor plan without JSON file path');
-        _addDebugLog('❌ Please ensure RoomPlan scan completed successfully');
-        
         if (mounted) {
           _showErrorDialog('RoomPlan scan did not provide JSON file path. Please try scanning again.');
         }
         return;
       }
       
-      // Save the floor plan to local storage with JSON file path
-      final saved = await FloorPlanStorageService.saveFloorPlan(floorPlan, jsonFilePath: finalJsonPath, usdzFilePath: finalUsdzPath);
+      final saved = await FloorPlanStorageService.saveFloorPlan(
+        floorPlan,
+        jsonFilePath: jsonPath,
+        usdzFilePath: usdzPath,
+      );
       if (saved) {
         _addDebugLog('✅ Floor plan saved successfully with JSON path');
       } else {
@@ -195,7 +192,6 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
       
       // Update app state with the new floor plan
       context.read<AppStateBloc>().add(SetCurrentFloorPlan(floorPlan));
-      context.read<AppStateBloc>().add(const SetLoadingState(false));
       
       _addDebugLog('🎉 Floor plan generated successfully - Redirecting to floor plan screen...');
       
@@ -208,7 +204,6 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
         );
       }
     } catch (e) {
-      context.read<AppStateBloc>().add(const SetLoadingState(false));
       if (mounted) {
         _showErrorDialog('Failed to generate floor plan: $e');
       }
