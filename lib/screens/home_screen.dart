@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:open_filex/open_filex.dart';
 import '../bloc/app_state_bloc.dart';
@@ -17,6 +18,7 @@ import 'photo_capture_screen.dart';
 import 'floor_plan_screen.dart';
 import '../lidar_scanner.dart';
 import 'usdz_file_viewer.dart';
+import '../services/metal_texture_scan_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,6 +30,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   StreamSubscription<dynamic>? _lidarEventSubscription;
   bool _isLidarScanActive = false;
+  
 
   @override
   void initState() {
@@ -82,9 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             _isLidarScanActive = true;
           });
           _showSnack(
-            mode == 'advanced'
-                ? 'Advanced LiDAR scan started'
-                : 'LiDAR scan started',
+            'LiDAR scan started',
             background: Colors.black87,
           );
           break;
@@ -184,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+
   Future<void> _launchLiDARScan({required bool advanced}) async {
     if (_isLidarScanActive) {
       _showSnack(
@@ -194,7 +196,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     try {
-      await LidarScanner.setAdvancedMode(advanced);
+      // Advanced mode is no longer used (replaced by Metal Texture Scan)
+      // Keep parameter for backward compatibility but always set to false
+      await LidarScanner.setAdvancedMode(false);
       await LidarScanner.setFusionMode(true);
       await LidarScanner.startScan();
       if (!mounted) return;
@@ -202,9 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isLidarScanActive = true;
       });
       _showSnack(
-        advanced
-            ? 'Launching advanced LiDAR scan...'
-            : 'Launching LiDAR scan...',
+        'Launching LiDAR scan...',
         background: Colors.black87,
       );
     } catch (e) {
@@ -213,6 +215,81 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _isLidarScanActive = false;
       });
       _showSnack('Error starting LiDAR scan: $e', background: Colors.red);
+    }
+  }
+
+  /// Start Metal World Texture Scan using MetalWorldTextureScanModule
+  Future<void> _startMetalWorldTextureScan() async {
+    if (_isLidarScanActive) {
+      _showSnack(
+        'A scan is already in progress',
+        background: Colors.orange,
+      );
+      return;
+    }
+
+    try {
+      if (!mounted) return;
+      _showSnack(
+        '🎨 Starting Metal World Texture Scan...',
+        background: const Color(0xFF8B5CF6),
+      );
+      
+      final result = await MetalTextureScanService.startScan();
+      
+      if (!mounted) return;
+      
+      // The scan is presented modally, so we don't need to track state
+      // The result will contain export paths when scan completes
+      final status = result['status'] as String? ?? 'unknown';
+      
+      if (status == 'completed') {
+        final meshPath = result['meshPath'] as String?;
+        final texturePath = result['texturePath'] as String?;
+        final usdzPath = result['usdzPath'] as String?;
+        
+        // Show completion message
+        _showSnack(
+          '✅ Scan completed!\nMesh: ${meshPath != null ? "✓" : "✗"}\nTexture: ${texturePath != null ? "✓" : "✗"}\nUSDZ: ${usdzPath != null ? "✓" : "✗"}',
+          background: Colors.green,
+        );
+        
+        // Automatically navigate to USDZ viewer if USDZ file was generated
+        if (usdzPath != null && usdzPath.isNotEmpty) {
+          // Wait a moment for the scan view to dismiss
+          await Future.delayed(const Duration(milliseconds: 500));
+          
+          if (!mounted) return;
+          
+          final fileName = usdzPath.split('/').isNotEmpty 
+              ? usdzPath.split('/').last 
+              : 'Metal World Texture Scan';
+          
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => USDZFileViewer(
+                usdzFilePath: usdzPath,
+                fileName: fileName,
+              ),
+            ),
+          );
+        } else if (meshPath != null && meshPath.isNotEmpty) {
+          // If no USDZ but OBJ exists, show message
+          _showSnack(
+            '✅ OBJ mesh exported: ${meshPath.split('/').last}\nUSDZ export may be in progress...',
+            background: Colors.blue,
+          );
+        }
+      } else {
+        _showSnack(
+          '✅ Metal World Texture Scan started\nMove your device slowly around the room',
+          background: Colors.green,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack('❌ Error starting Metal World Texture Scan: $e', background: Colors.red);
     }
   }
 
@@ -510,6 +587,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         
         const SizedBox(height: 24),
+        
       ],
     );
   }
@@ -737,7 +815,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _startDetailedScan() async {
     if (!mounted) return;
 
-    final selection = await showModalBottomSheet<bool>(
+    final selection = await showModalBottomSheet<String>(
       context: context,
       builder: (context) {
         return SafeArea(
@@ -748,13 +826,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 leading: const Icon(Icons.view_in_ar),
                 title: const Text('Normal scan'),
                 subtitle: const Text('Export USDZ locally on device'),
-                onTap: () => Navigator.of(context).pop(false),
+                onTap: () => Navigator.of(context).pop('normal'),
               ),
               ListTile(
-                leading: const Icon(Icons.cloud_upload_outlined),
-                title: const Text('Advanced scan'),
-                subtitle: const Text('Generate OBJ/MTL + textures ZIP for server'),
-                onTap: () => Navigator.of(context).pop(true),
+                leading: const Icon(Icons.texture),
+                title: const Text('Advanced Scan'),
+                subtitle: const Text('Generate OBJ/MTL + Textures Zip For Server'),
+                onTap: () => Navigator.of(context).pop('metal_texture'),
               ),
             ],
           ),
@@ -766,7 +844,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
 
-    await _launchLiDARScan(advanced: selection);
+    // Handle Metal Texture Scan (Advanced Scan)
+    if (selection == 'metal_texture') {
+      await _startMetalWorldTextureScan();
+      return;
+    }
+
+    // Handle Normal scan (advanced is always false now)
+    await _launchLiDARScan(advanced: false);
   }
 
   String _getModeDisplayName(MeasurementMode mode) {

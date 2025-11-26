@@ -19,7 +19,7 @@ class FloorPlanStorageService {
   }) async {
     final docsDir = await getApplicationDocumentsDirectory();
     final docsPath = docsDir.path;
-    final planDir = Directory('${docsPath}/floor_plans/$planId');
+    final planDir = Directory('$docsPath/floor_plans/$planId');
     await planDir.create(recursive: true);
 
     String? jsonRelative;
@@ -73,8 +73,8 @@ class FloorPlanStorageService {
 
     Future<String?> searchByFileName(String fileName) async {
       final searchDirs = [
-        Directory('${docsPath}/floor_plans'),
-        Directory('${docsPath}/RoomDataScans'),
+        Directory('$docsPath/floor_plans'),
+        Directory('$docsPath/RoomDataScans'),
       ];
       for (final dir in searchDirs) {
         if (await dir.exists()) {

@@ -25,7 +25,13 @@ import CoreImage
   #else
   private var liveFusionEnabled = true  // always off for App Store builds
   #endif
-  private var advancedProcessingEnabled = false
+
+  @available(iOS 13.0, *)
+  private var roomScannerController: RoomScannerController?
+  @available(iOS 13.0, *)
+  private var roomScannerEventHandler: RoomScannerEventStreamHandler?
+  @available(iOS 13.0, *)
+  private var roomScannerMethodChannel: FlutterMethodChannel?
 
   
   override func application(
@@ -74,6 +80,7 @@ import CoreImage
     
     GeneratedPluginRegistrant.register(with: self)
     
+    
     // Register LiDAR method channel - ensure it's always registered
     print("🔌 AppDelegate: Attempting to register LiDAR method channel")
     
@@ -97,18 +104,36 @@ import CoreImage
     
     if let controller = controller {
       registerLiDARMethodChannel(with: controller)
+      registerMetalWorldTextureScanChannel(with: controller)
+      if #available(iOS 13.0, *) {
+        registerRoomScannerChannels(with: controller)
+      } else {
+        print("⚠️ AppDelegate: Room scanner requires iOS 13.0 or newer")
+      }
     } else {
       print("❌ AppDelegate: FlutterViewController not available - will retry later")
       
       // Retry multiple times with increasing delays
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
         self.registerLiDARMethodChannel()
+        self.registerMetalWorldTextureScanChannel()
+        if #available(iOS 13.0, *) {
+          self.registerRoomScannerChannels()
+        }
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
         self.registerLiDARMethodChannel()
+        self.registerMetalWorldTextureScanChannel()
+        if #available(iOS 13.0, *) {
+          self.registerRoomScannerChannels()
+        }
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
         self.registerLiDARMethodChannel()
+        self.registerMetalWorldTextureScanChannel()
+        if #available(iOS 13.0, *) {
+          self.registerRoomScannerChannels()
+        }
       }
     }
     
@@ -147,6 +172,283 @@ import CoreImage
     print("🔌 AppDelegate: LiDAR method and event channels registered successfully")
   }
   
+  // MARK: - Metal World Texture Scan Channel Registration
+  
+  private var metalWorldTextureScanCoordinator: MetalWorldTextureScanCoordinator?
+  
+  private func registerMetalWorldTextureScanChannel(with controller: FlutterViewController? = nil) {
+    let controllerToUse: FlutterViewController
+    
+    if let providedController = controller {
+      controllerToUse = providedController
+    } else if let window = self.window,
+              let rootController = window.rootViewController as? FlutterViewController {
+      controllerToUse = rootController
+    } else {
+      print("❌ AppDelegate: No FlutterViewController available for Metal World Texture Scan channel")
+      return
+    }
+    
+    print("🔌 AppDelegate: Registering Metal World Texture Scan method channel")
+    
+    // Initialize coordinator
+    if metalWorldTextureScanCoordinator == nil {
+      metalWorldTextureScanCoordinator = MetalWorldTextureScanCoordinator(rootViewController: controllerToUse)
+    }
+    
+    let metalTextureChannel = FlutterMethodChannel(
+      name: "ar_measurement/metal_world_texture_scan",
+      binaryMessenger: controllerToUse.binaryMessenger
+    )
+    
+    metalTextureChannel.setMethodCallHandler { (call, result) in
+      self.handleMetalWorldTextureScanCall(call: call, result: result)
+    }
+    
+    print("🔌 AppDelegate: Metal World Texture Scan channel registered successfully")
+  }
+  
+  @available(iOS 13.0, *)
+  private func registerRoomScannerChannels(with controller: FlutterViewController? = nil) {
+    let controllerToUse: FlutterViewController
+    
+    if let providedController = controller {
+      controllerToUse = providedController
+    } else if let window = self.window,
+              let rootController = window.rootViewController as? FlutterViewController {
+      controllerToUse = rootController
+    } else {
+      print("❌ AppDelegate: No FlutterViewController available for Room Scanner channel")
+      return
+    }
+    
+    print("🔌 AppDelegate: Registering Room Scanner channels")
+    
+    let methodChannel = FlutterMethodChannel(
+      name: "ar_measurement/room_scanner",
+      binaryMessenger: controllerToUse.binaryMessenger
+    )
+    
+    methodChannel.setMethodCallHandler { [weak self] call, result in
+      self?.handleRoomScannerCall(call: call, result: result)
+    }
+    
+    roomScannerMethodChannel = methodChannel
+    
+    let eventChannel = FlutterEventChannel(
+      name: "ar_measurement/room_scanner_events",
+      binaryMessenger: controllerToUse.binaryMessenger
+    )
+    
+    if roomScannerEventHandler == nil {
+      roomScannerEventHandler = RoomScannerEventStreamHandler()
+    }
+    if let controller = roomScannerController {
+      roomScannerEventHandler?.attachController(controller)
+    }
+    
+    eventChannel.setStreamHandler(roomScannerEventHandler)
+    print("🔌 AppDelegate: Room Scanner channels registered successfully")
+  }
+  
+  private func handleMetalWorldTextureScanCall(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    print("🔌 AppDelegate: Received Metal World Texture Scan method call: \(call.method)")
+    
+    switch call.method {
+    case "startMetalWorldTextureScan":
+      print("🔌 AppDelegate: startMetalWorldTextureScan called")
+      self.handleStartMetalWorldTextureScan(result: result)
+      
+    case "stopMetalWorldTextureScan":
+      print("🔌 AppDelegate: stopMetalWorldTextureScan called")
+      self.handleStopMetalWorldTextureScan(result: result)
+      
+    default:
+      print("❌ AppDelegate: Unknown Metal World Texture Scan method: \(call.method)")
+      result(FlutterMethodNotImplemented)
+    }
+  }
+  
+  @available(iOS 13.0, *)
+  private func handleRoomScannerCall(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "checkLiDARAvailability":
+      let available = ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification)
+      result(available)
+      
+    case "startRoomScan":
+      guard ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) else {
+        result(FlutterError(
+          code: "LIDAR_UNAVAILABLE",
+          message: "This device does not support LiDAR scene reconstruction.",
+          details: nil
+        ))
+        return
+      }
+      let controller = ensureRoomScannerController()
+      controller.startRoomScan()
+      result(true)
+      
+    case "stopRoomScan":
+      guard let controller = roomScannerController else {
+        result(FlutterError(
+          code: "ROOM_SCANNER_NOT_INITIALIZED",
+          message: "Room scanner has not been started.",
+          details: nil
+        ))
+        return
+      }
+      controller.stopRoomScan()
+      result(true)
+      
+    case "pauseRoomScan":
+      guard let controller = roomScannerController else {
+        result(FlutterError(
+          code: "ROOM_SCANNER_NOT_INITIALIZED",
+          message: "Room scanner has not been started.",
+          details: nil
+        ))
+        return
+      }
+      controller.pauseRoomScan()
+      result(true)
+      
+    case "resumeRoomScan":
+      guard let controller = roomScannerController else {
+        result(FlutterError(
+          code: "ROOM_SCANNER_NOT_INITIALIZED",
+          message: "Room scanner has not been started.",
+          details: nil
+        ))
+        return
+      }
+      controller.resumeRoomScan()
+      result(true)
+      
+    case "clearRoomScan":
+      guard let controller = roomScannerController else {
+        result(FlutterError(
+          code: "ROOM_SCANNER_NOT_INITIALIZED",
+          message: "Room scanner has not been started.",
+          details: nil
+        ))
+        return
+      }
+      controller.clearRoomScan()
+      result(true)
+      
+    case "getRoomStatistics":
+      guard let controller = roomScannerController else {
+        result(FlutterError(
+          code: "ROOM_SCANNER_NOT_INITIALIZED",
+          message: "Room scanner has not been started.",
+          details: nil
+        ))
+        return
+      }
+      result(controller.getRoomStatistics())
+      
+    case "exportRoomMesh":
+      guard let args = call.arguments as? [String: Any],
+            let format = args["format"] as? String else {
+        result(FlutterError(
+          code: "INVALID_ARGUMENTS",
+          message: "Expected { format: String, includeTexture?: Bool }.",
+          details: nil
+        ))
+        return
+      }
+      let includeTexture = (args["includeTexture"] as? Bool) ?? true
+      let controller = ensureRoomScannerController()
+      controller.exportRoomMesh(format: format, includeTexture: includeTexture, completion: { exportResult in
+        DispatchQueue.main.async {
+          switch exportResult {
+          case .success(let path):
+            result(path)
+          case .failure(let error):
+            result(FlutterError(
+              code: "ROOM_SCANNER_EXPORT_FAILED",
+              message: error.localizedDescription,
+              details: nil
+            ))
+          }
+        }
+      })
+      
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+  
+  @available(iOS 13.0, *)
+  private func ensureRoomScannerController() -> RoomScannerController {
+    if let existing = roomScannerController {
+      return existing
+    }
+    
+    let controller = RoomScannerController(
+      arSession: ARSession(),
+      arView: nil,
+      methodChannel: roomScannerMethodChannel
+    )
+    roomScannerController = controller
+    roomScannerEventHandler?.attachController(controller)
+    return controller
+  }
+  
+  private func handleStartMetalWorldTextureScan(result: @escaping FlutterResult) {
+    print("🎨 AppDelegate: Starting Metal World Texture Scan")
+    
+    guard let coordinator = metalWorldTextureScanCoordinator else {
+      result(FlutterError(
+        code: "COORDINATOR_ERROR",
+        message: "MetalWorldTextureScanCoordinator not initialized",
+        details: nil
+      ))
+      return
+    }
+    
+    // Present scan without arguments (can be extended later if needed)
+    coordinator.presentScan(arguments: nil) { scanResult in
+      switch scanResult {
+      case .success(let payload):
+        print("✅ AppDelegate: Metal World Texture Scan completed → \(payload.status)")
+        result(payload.toDictionary())
+      case .failure(let error):
+        print("❌ AppDelegate: Metal World Texture Scan failed → \(error.localizedDescription)")
+        result(FlutterError(
+          code: "SCAN_ERROR",
+          message: error.localizedDescription,
+          details: nil
+        ))
+      }
+    }
+  }
+  
+  private func handleStopMetalWorldTextureScan(result: @escaping FlutterResult) {
+    print("🎨 AppDelegate: Stopping Metal World Texture Scan")
+    
+    guard let coordinator = metalWorldTextureScanCoordinator else {
+      result(FlutterError(
+        code: "COORDINATOR_ERROR",
+        message: "MetalWorldTextureScanCoordinator not initialized",
+        details: nil
+      ))
+      return
+    }
+    
+    let success = coordinator.dismissScan(status: "cancelled")
+    if success {
+      result(true)
+    } else {
+      result(FlutterError(
+        code: "NO_ACTIVE_SCAN",
+        message: "No active scan to stop",
+        details: nil
+      ))
+    }
+  }
+  
   private func handleLiDARScanCall(call: FlutterMethodCall, result: @escaping FlutterResult) {
     print("🔌 AppDelegate: Received LiDAR method call: \(call.method)")
 
@@ -180,17 +482,10 @@ import CoreImage
       result("Fusion mode \(enabled ? "enabled" : "disabled")")
 
     case "setAdvancedMode":
-      let enabled = (call.arguments as? Bool) ?? false
-      print("🔌 AppDelegate: setAdvancedMode → \(enabled)")
-      advancedProcessingEnabled = enabled
-      DispatchQueue.main.async {
-        if let controller = self.scanController {
-          controller.advancedProcessingEnabled = enabled
-          let shouldUseLiveFusion = self.liveFusionEnabled  // ✅ FIXED: Always use fusion when available
-          controller.setLiveFusionEnabled(shouldUseLiveFusion)
-        }
-      }
-      result("Advanced mode \(enabled ? "enabled" : "disabled")")
+      // Advanced mode is deprecated (replaced by Metal Texture Scan)
+      // Keep handler for backward compatibility - just return success
+      print("🔌 AppDelegate: setAdvancedMode called (deprecated - ignored)")
+      result(true)
 
     case "stopScan":
       print("🔌 AppDelegate: stopScan method called")
@@ -2944,9 +3239,19 @@ extension SCNGeometry {
 
 // MARK: - LidarScannerViewController
 
+enum NormalScanState: Int, CaseIterable {
+    case idle
+    case scanning
+    case viewing
+}
+
 class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSessionDelegate {
     let sceneView = ARSCNView(frame: .zero)
-    private let closeButton = UIButton(type: .system)
+    private let topCloseButton = UIButton(type: .system)
+    private var scanButton: UIButton!
+    private var loadingIndicator: UIActivityIndicatorView?
+    private var loadingOverlay: UIView?
+    var state: NormalScanState = .idle
     var collectedAnchors: [ARMeshAnchor] = []
     var onExport: ((_ path: String?, _ error: Error?) -> Void)?
     var statusLabel: UILabel?
@@ -2964,7 +3269,6 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
     // Live Metal fusion support
     var fusionEngine: MetalTextureFusionEngine?
     private(set) var useLiveFusion: Bool = false
-    var advancedProcessingEnabled: Bool = false
     
     // Advanced export progress UI
     private let exportProgressContainer = UIView()
@@ -3001,13 +3305,6 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
         }
     }
 
-    func setCloseButtonEnabled(_ enabled: Bool) {
-        DispatchQueue.main.async {
-            self.closeButton.isEnabled = enabled
-            self.closeButton.alpha = enabled ? 1.0 : 0.6
-            self.closeButton.transform = .identity
-        }
-    }
     
     func prepareAdvancedExportProgress(meshCount: Int, textureCount: Int) {
         DispatchQueue.main.async {
@@ -3112,33 +3409,13 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
             guidanceLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -20)
         ])
 
-        // Add a close button
-        closeButton.translatesAutoresizingMaskIntoConstraints = false
-        closeButton.tintColor = .white
-        closeButton.backgroundColor = UIColor.systemRed.withAlphaComponent(0.92)
-        closeButton.layer.cornerRadius = 34
-        closeButton.layer.shadowColor = UIColor.black.cgColor
-        closeButton.layer.shadowOpacity = 0.25
-        closeButton.layer.shadowOffset = CGSize(width: 0, height: 6)
-        closeButton.layer.shadowRadius = 10
-        closeButton.setImage(UIImage(systemName: "stop.fill"), for: .normal)
-        closeButton.imageView?.contentMode = .scaleAspectFit
-        closeButton.imageEdgeInsets = UIEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)
-        closeButton.accessibilityLabel = "Stop and export scan"
-        closeButton.addTarget(self, action: #selector(closeTouchDown), for: .touchDown)
-        closeButton.addTarget(self, action: #selector(closeTouchUp), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
-        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
-        view.addSubview(closeButton)
-        NSLayoutConstraint.activate([
-            closeButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            closeButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -80),
-            closeButton.widthAnchor.constraint(equalToConstant: 68),
-            closeButton.heightAnchor.constraint(equalToConstant: 68)
-        ])
+        // Auto-start scanning immediately (no preview-only mode)
+        // Setup Stop button first
+        setupScanButton()
         
         // Add scanning status label
         let statusLabel = UILabel()
-        statusLabel.text = "Ready to scan... LiDAR mesh will appear as purple wireframe"
+        statusLabel.text = "Scanning... Move device slowly"
         statusLabel.textColor = .white
         statusLabel.textAlignment = .center
         statusLabel.font = UIFont.systemFont(ofSize: 14)
@@ -3150,13 +3427,31 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
         view.addSubview(statusLabel)
         NSLayoutConstraint.activate([
             statusLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            statusLabel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            statusLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 60),
             statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
             statusLabel.heightAnchor.constraint(equalToConstant: 30)
         ])
         
         // Store reference to status label for updates
         self.statusLabel = statusLabel
+        
+        // Auto-start scanning immediately after UI setup
+        setupCameraPreview()
+        
+        // Add top-left Close button (like Advanced Scan)
+        topCloseButton.setTitle("Close", for: .normal)
+        topCloseButton.tintColor = .white
+        topCloseButton.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        topCloseButton.layer.cornerRadius = 18
+        topCloseButton.contentEdgeInsets = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        topCloseButton.translatesAutoresizingMaskIntoConstraints = false
+        topCloseButton.addTarget(self, action: #selector(topCloseButtonTapped), for: .touchUpInside)
+        view.addSubview(topCloseButton)
+        NSLayoutConstraint.activate([
+            topCloseButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            topCloseButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16)
+        ])
+        view.bringSubviewToFront(topCloseButton)
         
         // Advanced export progress container
         exportProgressContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -3203,77 +3498,204 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
     
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        closeButton.layer.cornerRadius = closeButton.bounds.height / 2
+        // Update scan button position if needed
+        if let scanButton = scanButton {
+            let bWidth: CGFloat = 80
+            let bHeight: CGFloat = 80
+            let bX = view.frame.width * 0.5 - (bWidth / 2)
+            let bY = view.frame.height * 0.9
+            scanButton.frame = CGRect(x: bX, y: bY, width: bWidth, height: bHeight)
+            scanButton.layer.cornerRadius = bHeight / 2
+        }
     }
 
-    @objc private func closeTouchDown() {
-        guard closeButton.isEnabled else { return }
-        animateCloseButton(pressed: true)
-        emitRipple(on: closeButton)
-    }
-    
-    @objc private func closeTouchUp() {
-        animateCloseButton(pressed: false)
-    }
-    
-    private func animateCloseButton(pressed: Bool) {
-        let targetTransform = pressed ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity
-        UIView.animate(withDuration: 0.12,
-                       delay: 0,
-                       usingSpringWithDamping: 0.8,
-                       initialSpringVelocity: 0.5,
-                       options: [.beginFromCurrentState, .allowUserInteraction]) {
-            self.closeButton.transform = targetTransform
-        }
-    }
-    
-    private func emitRipple(on button: UIButton) {
-        let rippleLayer = CAShapeLayer()
-        rippleLayer.frame = button.bounds
-        rippleLayer.path = UIBezierPath(ovalIn: button.bounds).cgPath
-        rippleLayer.fillColor = UIColor.white.withAlphaComponent(0.3).cgColor
-        rippleLayer.opacity = 0
-        button.layer.insertSublayer(rippleLayer, below: button.imageView?.layer)
-        
-        let scaleAnimation = CABasicAnimation(keyPath: "transform.scale")
-        scaleAnimation.fromValue = 0.4
-        scaleAnimation.toValue = 1.6
-        
-        let opacityAnimation = CABasicAnimation(keyPath: "opacity")
-        opacityAnimation.fromValue = 0.4
-        opacityAnimation.toValue = 0.0
-        
-        let animationGroup = CAAnimationGroup()
-        animationGroup.animations = [scaleAnimation, opacityAnimation]
-        animationGroup.duration = 0.45
-        animationGroup.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        animationGroup.isRemovedOnCompletion = false
-        animationGroup.fillMode = .forwards
-        
-        CATransaction.begin()
-        CATransaction.setCompletionBlock {
-            rippleLayer.removeFromSuperlayer()
-        }
-        rippleLayer.add(animationGroup, forKey: "ripple")
-        CATransaction.commit()
-    }
-
-    @objc func closeTapped() {
-        closeButton.isEnabled = false
-        statusLabel?.text = "Finalizing export…"
-        if advancedProcessingEnabled {
-            let frameCount = getCapturedFrameSamples().count
-            prepareAdvancedExportProgress(meshCount: collectedAnchors.count, textureCount: frameCount)
-            updateAdvancedExportProgress(progress: 0.15, message: "Preparing export…")
-        } else {
-            hideAdvancedExportProgress()
-        }
+    @objc private func topCloseButtonTapped() {
+        // Top Close button cancels without exporting (like Advanced Scan)
         stopSession()
+        // Send cancellation event to Flutter
         if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
-            appDelegate.finishScanFromNativeUI()
-        } else {
-            dismiss(animated: true, completion: nil)
+            appDelegate.sendEvent([
+                "type": "exportFailed",
+                "message": "Scan cancelled by user",
+                "mode": "normal"
+            ])
         }
+        dismiss(animated: true, completion: nil)
+    }
+    
+    private func setupScanButton() {
+        // Round circle Stop button (red, always visible)
+        let bWidth: CGFloat = 80
+        let bHeight: CGFloat = 80
+        let bX = view.frame.width * 0.5 - (bWidth / 2)
+        let bY = view.frame.height * 0.9
+        let bRect = CGRect(x: bX, y: bY, width: bWidth, height: bHeight)
+        scanButton = UIButton(frame: bRect)
+        scanButton.alpha = 1.0
+        scanButton.isEnabled = true
+        scanButton.layer.cornerRadius = bHeight / 2
+        scanButton.backgroundColor = UIColor.systemRed // Red Stop button
+        scanButton.layer.borderWidth = 2.0
+        scanButton.layer.borderColor = UIColor.white.cgColor
+        scanButton.layer.shadowColor = UIColor.black.cgColor
+        scanButton.layer.shadowOffset = CGSize(width: 0, height: 2)
+        scanButton.layer.shadowRadius = 4
+        scanButton.layer.shadowOpacity = 0.3
+        
+        // Set stop icon
+        let stopImage = UIImage(systemName: "stop.fill")
+        scanButton.setImage(stopImage, for: .normal)
+        scanButton.tintColor = UIColor.white
+        scanButton.imageView?.contentMode = .scaleAspectFit
+        scanButton.contentVerticalAlignment = .center
+        scanButton.contentHorizontalAlignment = .center
+        
+        scanButton.addTarget(self, action: #selector(scanButtonTapped), for: .touchUpInside)
+        view.addSubview(scanButton)
+        view.bringSubviewToFront(scanButton)
+    }
+    
+    @objc private func scanButtonTapped() {
+        // Stop button - always stops scanning and exports
+        guard state == .scanning else { return }
+        
+        // CRITICAL: Change state FIRST to stop all frame/anchor processing
+        state = .idle
+        
+        // CRITICAL: Pause AR session completely to stop frame delivery
+        // This prevents any new frames from being delivered during export
+        sceneView.session.pause()
+        
+        // Stop fusion engine if running
+        if useLiveFusion {
+            fusionEngine = nil
+        }
+        
+        // Clear mesh visualization
+        clearMeshVisualization()
+        
+        // Check if we have anchors
+        if collectedAnchors.isEmpty {
+            // No anchors - show error and dismiss
+            statusLabel?.text = "No mesh data collected"
+            
+            // Send error event to Flutter
+            if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
+                appDelegate.sendEvent([
+                    "type": "exportFailed",
+                    "message": "No mesh data collected. Please try scanning again.",
+                    "mode": "normal"
+                ])
+            }
+            
+            // Dismiss after a short delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.dismiss(animated: true, completion: nil)
+            }
+        } else {
+            // Has anchors - export and redirect
+            statusLabel?.text = "Exporting USDZ..."
+            scanButton.isEnabled = false
+            
+            // Show loading indicator
+            showLoadingIndicator()
+            
+            // Small delay to ensure session is fully paused before export
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                guard let self = self else { return }
+                
+                // Export USDZ in background and redirect
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    guard let self = self else { return }
+                    
+                    if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
+                        appDelegate.handleStopAndExport { [weak self] response in
+                            guard let self = self else { return }
+                            
+                            DispatchQueue.main.async {
+                                // Hide loading indicator
+                                self.hideLoadingIndicator()
+                                
+                                if let error = response as? FlutterError {
+                                    self.statusLabel?.text = "Export failed: \(error.message ?? "Unknown error")"
+                                    self.scanButton.isEnabled = true
+                                } else if let path = response as? String {
+                                    // Export successful - dismiss and redirect to viewer
+                                    self.dismiss(animated: true) {
+                                        if let appDelegate = UIApplication.shared.delegate as? AppDelegate {
+                                            appDelegate.sendEvent([
+                                                "type": "exportCompleted",
+                                                "path": path,
+                                                "mode": "normal"
+                                            ])
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    // Export button removed - Stop button now handles export directly
+    
+    private func showLoadingIndicator() {
+        // Remove existing indicator if any
+        hideLoadingIndicator()
+        
+        // Create semi-transparent overlay
+        let overlay = UIView(frame: view.bounds)
+        overlay.backgroundColor = UIColor.black.withAlphaComponent(0.5)
+        overlay.alpha = 0
+        view.addSubview(overlay)
+        loadingOverlay = overlay
+        
+        // Create activity indicator
+        let indicator = UIActivityIndicatorView(style: .large)
+        indicator.color = .white
+        indicator.translatesAutoresizingMaskIntoConstraints = false
+        indicator.startAnimating()
+        overlay.addSubview(indicator)
+        loadingIndicator = indicator
+        
+        // Center the indicator
+        NSLayoutConstraint.activate([
+            indicator.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            indicator.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)
+        ])
+        
+        // Bring to front
+        view.bringSubviewToFront(overlay)
+        view.bringSubviewToFront(scanButton)
+        view.bringSubviewToFront(topCloseButton)
+        
+        // Fade in
+        UIView.animate(withDuration: 0.3) {
+            overlay.alpha = 1.0
+        }
+    }
+    
+    private func hideLoadingIndicator() {
+        if let overlay = loadingOverlay {
+            UIView.animate(withDuration: 0.3, animations: {
+                overlay.alpha = 0
+            }) { _ in
+                overlay.removeFromSuperview()
+            }
+        }
+        loadingIndicator?.stopAnimating()
+        loadingIndicator?.removeFromSuperview()
+        loadingIndicator = nil
+        loadingOverlay = nil
+    }
+
+    func setupCameraPreview() {
+        // Auto-start scanning immediately (no preview-only mode)
+        // This is called after view setup, so we can start scanning right away
+        state = .scanning
+        startSession()
     }
 
     func startSession() {
@@ -3305,8 +3727,38 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
     }
 
     func stopSession() {
-        sceneView.session.pause()
-        clearMeshVisualization() // Clear mesh visualization when stopping
+        // Keep camera running but stop tracking
+        // Remove mesh reconstruction to stop tracking while keeping camera preview
+        // IMPORTANT: Don't reset tracking or remove anchors - we need to preserve collected data
+        
+        // Ensure session is running before reconfiguring
+        guard sceneView.session.configuration != nil else {
+            print("⚠️ AR Session not configured, cannot stop")
+            return
+        }
+        
+        // Clear mesh visualization first (before reconfiguring)
+        clearMeshVisualization()
+        
+        // Reconfigure to basic world tracking (camera only, no mesh reconstruction)
+        // This keeps the camera feed active while stopping mesh reconstruction
+        let config = ARWorldTrackingConfiguration()
+        config.planeDetection = []
+        // Don't enable scene reconstruction - this stops tracking but keeps camera
+        // Use empty options array to avoid resetting or pausing the session
+        // This ensures the camera feed continues without interruption
+        sceneView.session.run(config, options: [])
+        
+        // Ensure the scene view continues displaying the camera feed
+        // The ARSCNView should automatically continue showing the camera
+        // after reconfiguration without scene reconstruction
+        
+        // Note: MetalTextureFusionEngine doesn't have a stop method
+        // It will stop automatically when session is reconfigured
+        // Preserve captured frames and anchors for export
+        print("🛑 Stopped scanning. Preserved \(collectedAnchors.count) anchors and \(capturedFrames.count) frames for export")
+        print("📹 Camera feed should remain active (no tracking)")
+        print("📹 Session reconfigured: camera running, mesh reconstruction stopped")
     }
 
     // ARSessionDelegate - called when anchors are added/updated
@@ -3339,11 +3791,18 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
     
     // ARSessionDelegate - Enhanced frame capture for texture baking
     private var lastFrameCollectionTime: TimeInterval = 0
-    private var frameCollectionInterval: TimeInterval = 0.3
-    private var maxFramesToCapture: Int = 30
+    private var frameCollectionInterval: TimeInterval = 0.15
+    private var maxFramesToCapture: Int = 60
     private var capturedCameraAngles: [SIMD3<Float>] = []
     
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        // CRITICAL: Only process frames when actively scanning
+        // Return immediately if not scanning to avoid retaining frames
+        guard state == .scanning else {
+            // Do NOT retain frame - return immediately without any processing
+            return
+        }
+        
         autoreleasepool {
             if useLiveFusion {
                 let meshAnchors = frame.anchors.compactMap { $0 as? ARMeshAnchor }
@@ -3355,7 +3814,7 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
                         statusLabel.text = "Scanning (Live fusion)… \(self.collectedAnchors.count) mesh anchors"
                     }
                 }
-                return
+                // Continue to capture key frames for high-quality export
             }
 
             let currentTime = frame.timestamp
@@ -3382,7 +3841,7 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
                 autoreleasepool {
                     let pixelBuffer = frame.capturedImage
                     let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-                    let orientation = UIApplication.shared.statusBarOrientation
+                    let orientation = self.view.window?.windowScene?.interfaceOrientation ?? .portrait
                     let oriented = self.correctImageOrientation(ciImage, orientation: orientation)
                     let context = CIContext(options: [.useSoftwareRenderer: false])
                     guard let cgImage = context.createCGImage(oriented, from: oriented.extent) else { return }
@@ -3478,14 +3937,14 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
         return image.transformed(by: transform)
     }
 
-    private func calculateFrameQuality(frame: ARFrame, targetMeshCenter: SIMD3<Float>) -> Float {
-        let camPos = SIMD3<Float>(frame.camera.transform.columns.3.x,
-                                  frame.camera.transform.columns.3.y,
-                                  frame.camera.transform.columns.3.z)
+    private func calculateFrameQuality(transform: simd_float4x4, targetMeshCenter: SIMD3<Float>) -> Float {
+        let camPos = SIMD3<Float>(transform.columns.3.x,
+                                  transform.columns.3.y,
+                                  transform.columns.3.z)
         let distance = simd_length(camPos - targetMeshCenter)
-        let camForward = SIMD3<Float>(-frame.camera.transform.columns.2.x,
-                                      -frame.camera.transform.columns.2.y,
-                                      -frame.camera.transform.columns.2.z)
+        let camForward = SIMD3<Float>(-transform.columns.2.x,
+                                      -transform.columns.2.y,
+                                      -transform.columns.2.z)
         let toMesh = simd_normalize(targetMeshCenter - camPos)
         let alignment = max(0, simd_dot(camForward, toMesh))
         let optimalDistance: Float = 2.0
@@ -4047,13 +4506,39 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
         // Get latest frame for projection
         let latestFrame = sceneView.session.currentFrame
         
+        func selectBestFrameEntry() -> (index: Int, score: Float, entry: (transform: simd_float4x4, intrinsics: simd_float3x3, image: UIImage, timestamp: TimeInterval, viewportSize: CGSize))? {
+            guard !capturedFrameData.isEmpty else { return nil }
+            let meshCenter = calculateMeshCenter()
+            let count = min(capturedFrameData.count, capturedFrames.count)
+            guard count > 0 else { return nil }
+            var bestIndex = 0
+            var bestScore: Float = -Float.greatestFiniteMagnitude
+            for idx in 0..<count {
+                let sample = capturedFrames[idx]
+                let score = calculateFrameQuality(transform: sample.transform, targetMeshCenter: meshCenter)
+                if score > bestScore {
+                    bestScore = score
+                    bestIndex = idx
+                }
+            }
+            return (bestIndex, bestScore, capturedFrameData[bestIndex])
+        }
+        
         var cameraTexture: UIImage?
         var frameData = capturedFrameData
         var usingFusedAtlas = false
+        var precomputedUVs: [SIMD2<Float>]? = nil
 
         if useLiveFusion {
             print("ℹ️ Live fusion active; SceneKit fallback will use live fusion data when available")
-            if cameraTexture == nil, let fusedAtlas = fusionEngine?.snapshot() {
+            if frameData.isEmpty, let samples = fusionEngine?.capturedSamples, !samples.isEmpty {
+                frameData = convertSamplesToFrameData(samples)
+                print("📸 Derived \(frameData.count) frame samples from fusion engine for UV projection")
+            }
+            // Only fall back to the fused atlas if we have no captured frames/images
+            if frameData.isEmpty && capturedImages.isEmpty,
+               cameraTexture == nil,
+               let fusedAtlas = fusionEngine?.snapshot() {
                 if textureAppearsBlank(fusedAtlas) {
                     print("⚠️ Fused atlas snapshot appears empty; ignoring and falling back to CPU projection")
                 } else {
@@ -4062,20 +4547,13 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
                     print("✅ Using live fusion atlas snapshot for SceneKit export → size: \(fusedAtlas.size)")
                 }
             }
-            if frameData.isEmpty, let samples = fusionEngine?.capturedSamples, !samples.isEmpty {
-                frameData = convertSamplesToFrameData(samples)
-                print("📸 Derived \(frameData.count) frame samples from fusion engine for UV projection")
-            }
         }
 
-        if cameraTexture == nil {
-            if !capturedImages.isEmpty || latestFrame != nil {
-                print("🖼️ Creating blended texture from multiple frames for full scene coverage...")
-                cameraTexture = createBakedTextureAtlas(viewportSize: viewportSize, latestFrame: latestFrame)
-                if cameraTexture != nil {
-                    print("✅ Using blended texture atlas (covers entire scanned scene)")
-                }
-            }
+        if cameraTexture == nil, let best = selectBestFrameEntry() {
+            cameraTexture = best.entry.image
+            frameData = [best.entry]
+            print("✅ Selected best texture frame (#\(best.index)) with score \(best.score)")
+            usingFusedAtlas = false
         }
 
         if cameraTexture == nil, let frame = latestFrame {
@@ -4094,19 +4572,50 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
             print("⚠️ Using last captured image (fallback)")
         }
 
-        guard let finalTexture = cameraTexture else {
-            print("❌ All texture creation methods failed")
+        if let texture = cameraTexture, textureAppearsBlank(texture), let best = selectBestFrameEntry() {
+            print("⚠️ Blended texture appeared blank; falling back to best single frame (#\(best.index))")
+            cameraTexture = best.entry.image
+            frameData = [best.entry]
+            usingFusedAtlas = false
+        }
+
+        if cameraTexture == nil, frameData.count >= 2 {
+            let (vertexColorsOpt, uvCoordsOpt) = buildVertexColorsAndUVs(latestFrame: latestFrame, viewportSize: viewportSize)
+            if let vertexColors = vertexColorsOpt,
+               let uvCoords = uvCoordsOpt,
+               !vertexColors.isEmpty,
+               uvCoords.count == vertexColors.count,
+               let bakedTexture = createTextureFromVertexColors(vertexColors: vertexColors, uvs: uvCoords) {
+                cameraTexture = bakedTexture
+                precomputedUVs = uvCoords
+                print("✅ Using baked multi-frame texture with \(frameData.count) frames")
+            } else {
+                print("⚠️ Multi-frame baking unavailable; will fall back to single-frame projection")
+            }
+        }
+
+        if cameraTexture == nil, let best = selectBestFrameEntry() {
+            cameraTexture = best.entry.image
+            frameData = [best.entry]
+            print("✅ Selected best texture frame (#\(best.index)) with score \(best.score)")
+            usingFusedAtlas = false
+        }
+
+        guard let finalTexture = cameraTexture, !textureAppearsBlank(finalTexture) else {
+            print("❌ All texture creation methods failed (texture blank)")
             return nil
         }
 
-        print("📸 Using camera texture directly: \(finalTexture.size) (preserves original detail)")
-        return exportSceneWithTexture(finalTexture,
+        let correctedTexture = flipTextureForExport(finalTexture)
+        print("📸 Using camera texture directly: \(correctedTexture.size) (preserves original detail)")
+        return exportSceneWithTexture(correctedTexture,
                                       viewportSize: viewportSize,
                                       usdzURL: usdzURL,
                                       usdzPath: usdzPath,
                                       latestFrame: latestFrame,
                                       frameData: frameData,
-                                      usingFusedAtlas: usingFusedAtlas)
+                                      usingFusedAtlas: usingFusedAtlas,
+                                      precomputedUVs: precomputedUVs)
     }
     
     // MARK: - Mesh Merging Helper
@@ -4172,7 +4681,8 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
                                         usdzPath: String,
                                         latestFrame: ARFrame?,
                                         frameData: [(transform: simd_float4x4, intrinsics: simd_float3x3, image: UIImage, timestamp: TimeInterval, viewportSize: CGSize)],
-                                        usingFusedAtlas: Bool) -> String? {
+                                        usingFusedAtlas: Bool,
+                                        precomputedUVs: [SIMD2<Float>]? = nil) -> String? {
 
         print("📸 Using camera texture directly (UIImage size: \(cameraTexture.size)) - will be embedded in USDZ")
         print("🔧 Building geometry/UVs inline...")
@@ -4189,7 +4699,10 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
 
         var allUVs: [SIMD2<Float>]
 
-        if usingFusedAtlas {
+        if let providedUVs = precomputedUVs, providedUVs.count == allPositions.count {
+            print("📐 Using precomputed UVs from multi-frame baking (total UVs: \(providedUVs.count))")
+            allUVs = providedUVs.map { MeshTextureBaker.rotateUV($0) }
+        } else if usingFusedAtlas {
             print("📐 Using packed UV charts from fusion atlas")
             allUVs = MeshTextureBaker.generateImprovedUVs(
                 positions: mergedMesh.positions,
@@ -4248,6 +4761,10 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
                     allUVs[index] = rotated
                 }
             }
+        }
+
+        if let providedUVs = precomputedUVs, providedUVs.count != allPositions.count {
+            print("⚠️ Precomputed UV count (\(providedUVs.count)) did not match vertex count (\(allPositions.count)); recomputed UVs instead")
         }
 
         print("📊 Merged mesh: \(allPositions.count) vertices, \(allFaceIndices.count / 3) triangles")
@@ -4338,11 +4855,29 @@ class LidarScannerViewController: UIViewController, ARSCNViewDelegate, ARSession
         }
     }
     
+    private func flipTextureForExport(_ image: UIImage) -> UIImage {
+        guard let cgImage = image.cgImage else { return image }
+        let size = image.size
+        UIGraphicsBeginImageContextWithOptions(size, false, image.scale)
+        guard let context = UIGraphicsGetCurrentContext() else {
+            UIGraphicsEndImageContext()
+            return image
+        }
+
+        context.translateBy(x: size.width, y: size.height)
+        context.scaleBy(x: -1.0, y: -1.0)
+        context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+
+        let flipped = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+        return flipped ?? image
+    }
 }
 
 // MARK: - AppDelegate Extension for LiDAR Scanner Registration
 
 extension AppDelegate {
+  
   func registerLiDARScannerPluginWithRetry() {
     print("🔌 AppDelegate: Starting LiDAR Scanner plugin registration with retry")
     
@@ -4409,19 +4944,18 @@ extension AppDelegate {
         // no-op for start
       }
       self.scanController = vc
-      vc.advancedProcessingEnabled = self.advancedProcessingEnabled
-      let shouldUseLiveFusion = self.liveFusionEnabled  // ✅ FIXED: Always use fusion when available
+      let shouldUseLiveFusion = self.liveFusionEnabled
       vc.setLiveFusionEnabled(shouldUseLiveFusion)
-      vc.startSession()
+      // Don't auto-start session - just show camera preview
+      // User will click Start button to begin scanning
       
       // Present full-screen scanning UI
       if let root = self.window?.rootViewController {
         vc.modalPresentationStyle = .fullScreen
-        let isAdvanced = vc.advancedProcessingEnabled
         root.present(vc, animated: true, completion: { [weak self] in
           self?.sendEvent([
             "type": "scanStarted",
-            "mode": isAdvanced ? "advanced" : "normal"
+            "mode": "normal"
           ])
           result(nil)
         })
@@ -4431,7 +4965,7 @@ extension AppDelegate {
     }
   }
   
-  private func handleStopAndExport(result: @escaping FlutterResult) {
+  func handleStopAndExport(result: @escaping FlutterResult) {
     DispatchQueue.main.async {
       print("🛑 AppDelegate: handleStopAndExport called")
       print("🛑 AppDelegate: scanController exists: \(self.scanController != nil)")
@@ -4440,8 +4974,6 @@ extension AppDelegate {
         print("❌ AppDelegate: No scanController found")
         result(FlutterError(code:"NO_SCAN", message: "No active scan", details: nil)); return
       }
- 
-      let isAdvanced = self.advancedProcessingEnabled || vc.advancedProcessingEnabled
  
       // Diagnostics before export
       print("📊 Export Diagnostics:")
@@ -4455,140 +4987,20 @@ extension AppDelegate {
         print("   Live fusion enabled: using Metal atlas snapshot")
       }
  
-      let fusedAtlas = vc.useLiveFusion ? vc.fusedTextureSnapshot() : nil
-      let safeFusedAtlas = fusedAtlas
- 
       let documentsPath = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0]
       let exportsPath = "\(documentsPath)/LiDAR_Exports"
-      let exportsURL = URL(fileURLWithPath: exportsPath, isDirectory: true)
       let fileManager = FileManager.default
       if !fileManager.fileExists(atPath: exportsPath) {
         try? fileManager.createDirectory(atPath: exportsPath, withIntermediateDirectories: true, attributes: nil)
       }
  
-      if isAdvanced {
-        print("🚀 AppDelegate: Advanced export path selected")
-        MeshTextureBaker.textureRotation = .flipVertical
- 
-        let anchors = vc.collectedAnchors
-        let bakingFrames = frameSamples
-        let bakedTextureForExport: UIImage? = safeFusedAtlas
-        let baseName = "lidar_scan_\(Int(Date().timeIntervalSince1970))"
- 
-        vc.prepareAdvancedExportProgress(meshCount: anchors.count, textureCount: bakingFrames.count)
-        vc.updateAdvancedExportProgress(progress: 0.25, message: "Merging mesh anchors…")
-
-        let device = UIDevice.current
-        var deviceInfo: [String: Any] = [
-          "device_model": device.model,
-          "device_name": device.name,
-          "localized_model": device.localizedModel,
-          "system_name": device.systemName,
-          "system_version": device.systemVersion
-        ]
-        if let info = Bundle.main.infoDictionary {
-          if let version = info["CFBundleShortVersionString"] as? String {
-            deviceInfo["app_version"] = version
-          }
-          if let build = info["CFBundleVersion"] as? String {
-            deviceInfo["app_build"] = build
-          }
-        }
- 
-        var summary: [String: Any] = [
-          "anchor_count": anchors.count,
-          "frame_count": bakingFrames.count,
-          "live_fusion": vc.useLiveFusion,
-          "has_fused_atlas": safeFusedAtlas != nil,
-          "texture_rotation": MeshTextureBaker.textureRotationDescription,
-          "captured_at": ISO8601DateFormatter().string(from: Date())
-        ]
-        if let firstFrame = bakingFrames.first {
-          summary["frame_resolution"] = [
-            "width": Int(firstFrame.imageSize.width),
-            "height": Int(firstFrame.imageSize.height)
-          ]
-        }
- 
-        vc.statusLabel?.text = "Packaging advanced export…"
-        vc.updateAdvancedExportProgress(progress: 0.35, message: "Generating improved UVs…")
- 
-        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak vc] in
-          do {
-            DispatchQueue.main.async {
-              vc?.updateAdvancedExportProgress(progress: 0.55, message: "Baking photorealistic textures…")
-            }
-            let package = try MeshTextureBaker.exportAdvancedPackage(
-              anchors: anchors,
-              frames: bakingFrames,
-              bakedTexture: bakedTextureForExport,
-              outputDirectory: exportsURL,
-              baseName: baseName,
-              deviceInfo: deviceInfo,
-              scanSummary: summary
-            )
-            DispatchQueue.main.async {
-              vc?.updateAdvancedExportProgress(progress: 0.85, message: "Packaging assets…")
-            }
-            DispatchQueue.main.async {
-              MeshTextureBaker.textureRotation = .flipHorizontal
-              let exportPath = package.zipURL.path
-              if let strongVC = vc {
-                result(exportPath)
-                strongVC.finalizeAdvancedExportProgress(message: "Advanced export ready") { [weak self] in
-                  self?.scanController = nil
-                }
-              } else {
-                self?.scanController = nil
-                result(exportPath)
-              }
-            }
-          } catch {
-            DispatchQueue.main.async {
-              MeshTextureBaker.textureRotation = .flipHorizontal
-              print("❌ Advanced export failed: \(error)")
-              vc?.failAdvancedExportProgress(message: "Export failed: \(error.localizedDescription)")
-              result(FlutterError(code: "ADVANCED_EXPORT_FAILED", message: error.localizedDescription, details: nil))
-            }
-          }
-        }
-        return
-      }
- 
-      // Normal USDZ path
-      MeshTextureBaker.textureRotation = .flipHorizontal
-      do {
-        let timestamp = Int(Date().timeIntervalSince1970)
-        let fileName = "lidar_scan_\(timestamp).usdz"
-        let usdzURL = URL(fileURLWithPath: "\(exportsPath)/\(fileName)")
- 
-        print("🧩 Using MeshTextureBaker with \(vc.collectedAnchors.count) anchors and \(frameSamples.count) frames…")
-        let bakingFrames = frameSamples
-        try MeshTextureBaker.exportUSDZ(
-          anchors: vc.collectedAnchors,
-          frames: bakingFrames,
-          bakedTexture: fusedAtlas,
-          outputURL: usdzURL
-        )
-        print("✅ USDZ exported (baked): \(usdzURL.path)")
-        if fileManager.fileExists(atPath: usdzURL.path) {
+      // Use SceneKit-based USDZ export directly (MeshTextureBaker was always failing with noFrames error)
+      print("🔧 Exporting USDZ using SceneKit (reliable method)")
+      if let usdzPath = vc.exportSceneKitUSDZ() {
+        print("✅ AppDelegate: SceneKit USDZ export successful: \(usdzPath)")
           vc.hideAdvancedExportProgress()
-          result(usdzURL.path)
-          vc.dismiss(animated: true) {
-            self.scanController = nil
-          }
-          return
-        }
-      } catch {
-        print("❌ MeshTextureBaker export failed: \(error)")
-      }
- 
-      // Fallback: SceneKit-based USDZ export
-      print("🛑 AppDelegate: Falling back to SceneKit USDZ export")
-      if let fallbackPath = vc.exportSceneKitUSDZ() {
-        print("✅ AppDelegate: SceneKit USDZ export successful: \(fallbackPath)")
-        vc.hideAdvancedExportProgress()
-        result(fallbackPath)
+        
+        result(usdzPath)
         vc.dismiss(animated: true) {
           self.scanController = nil
         }
@@ -4600,8 +5012,7 @@ extension AppDelegate {
   }
   
   func finishScanFromNativeUI() {
-    let wasAdvanced = scanController?.advancedProcessingEnabled ?? advancedProcessingEnabled
-    print("🔌 AppDelegate: finishScanFromNativeUI invoked (advanced=\(wasAdvanced))")
+    print("🔌 AppDelegate: finishScanFromNativeUI invoked")
     handleStopAndExport { [weak self] response in
       guard let self else { return }
 
@@ -4609,7 +5020,6 @@ extension AppDelegate {
         print("❌ AppDelegate: finishScanFromNativeUI export failed → \(error.code) \(error.message ?? "")")
         if let controller = self.scanController {
           controller.statusLabel?.text = "Export failed: \(error.message ?? "Unknown error")"
-          controller.setCloseButtonEnabled(true)
           controller.failAdvancedExportProgress(message: "Export failed: \(error.message ?? "Unknown error")")
         }
         var payload: [String: Any] = [
@@ -4618,24 +5028,23 @@ extension AppDelegate {
         ]
         if let message = error.message { payload["message"] = message }
         if let details = error.details { payload["details"] = details }
-        payload["mode"] = wasAdvanced ? "advanced" : "normal"
+        payload["mode"] = "normal"
         self.sendEvent(payload)
       } else if let path = response as? String {
         print("✅ AppDelegate: finishScanFromNativeUI export completed → \(path)")
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
           "type": "exportCompleted",
           "path": path,
-          "mode": wasAdvanced ? "advanced" : "normal"
+          "mode": "normal"
         ]
         self.sendEvent(payload)
       } else {
         print("⚠️ AppDelegate: finishScanFromNativeUI unexpected response → \(String(describing: response))")
         if let controller = self.scanController {
-          controller.setCloseButtonEnabled(true)
         }
         let payload: [String: Any] = [
           "type": "exportUnknown",
-          "mode": wasAdvanced ? "advanced" : "normal"
+          "mode": "normal"
         ]
         self.sendEvent(payload)
       }

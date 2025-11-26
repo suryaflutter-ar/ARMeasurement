@@ -10,6 +10,11 @@
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		1843C1742EBF85E4001B0E35 /* ImageUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1843C1732EBF85E0001B0E35 /* ImageUtils.swift */; };
 		18BC5C552EB34B55007AE83E /* MeshTextureBaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */; };
+		18E81C302EC6693F00B6AC1C /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2C2EC6693F00B6AC1C /* Renderer.swift */; };
+		18E81C312EC6693F00B6AC1C /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2E2EC6693F00B6AC1C /* Shaders.metal */; };
+		18E81C322EC6693F00B6AC1C /* ScanViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */; };
+		18E81C332EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */; };
+		18E81C342EC6693F00B6AC1C /* MeshHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		3EBE3E152F3706E50084AA1A /* MetalTextureFusionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EBE3E132F3706E50084AA1A /* MetalTextureFusionEngine.swift */; };
@@ -20,6 +25,9 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A1D8E7EACFD4E54CC57FAE7D /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE6E781FA4107F3CE7F63687 /* Pods_RunnerTests.framework */; };
+		C5E2B0022F9A1C0D00AAA001 /* RoomScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */; };
+		C5E2B0042F9A1C0D00AAA001 /* RoomScannerController+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */; };
+		C5E2B0062F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +73,11 @@
 		1843C1732EBF85E0001B0E35 /* ImageUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageUtils.swift; sourceTree = "<group>"; };
 		1859AE612EBE205F000E26C2 /* ZIPFoundation.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = ZIPFoundation.xcodeproj; sourceTree = "<group>"; };
 		18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshTextureBaker.swift; sourceTree = "<group>"; };
+		18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshHelpers.swift; sourceTree = "<group>"; };
+		18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalWorldTextureScanCoordinator.swift; sourceTree = "<group>"; };
+		18E81C2C2EC6693F00B6AC1C /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanViewController.swift; sourceTree = "<group>"; };
+		18E81C2E2EC6693F00B6AC1C /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
@@ -85,6 +98,9 @@
 		994FE4B5194FC92C63279C46 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		A26747E66EE350B9C0D713DA /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		AC7B8E02C7E8597CB96399FA /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
+		C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScannerController.swift; sourceTree = "<group>"; };
+		C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomScannerController+Export.swift"; sourceTree = "<group>"; };
+		C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScannerEventStreamHandler.swift; sourceTree = "<group>"; };
 		D3E574A63C0967115C7AEFCA /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		DFB949B914DFF8C0977E2F44 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		EE6E781FA4107F3CE7F63687 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -117,6 +133,18 @@
 				1859AE692EBE205F000E26C2 /* ZIPFoundationTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		18E81C2F2EC6693F00B6AC1C /* MetalWorldTextureScanModule */ = {
+			isa = PBXGroup;
+			children = (
+				18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */,
+				18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */,
+				18E81C2C2EC6693F00B6AC1C /* Renderer.swift */,
+				18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */,
+				18E81C2E2EC6693F00B6AC1C /* Shaders.metal */,
+			);
+			path = MetalWorldTextureScanModule;
 			sourceTree = "<group>";
 		};
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
@@ -162,10 +190,14 @@
 		97C146F01CF9000F007C117D /* Runner */ = {
 			isa = PBXGroup;
 			children = (
+				18E81C2F2EC6693F00B6AC1C /* MetalWorldTextureScanModule */,
 				1843C1732EBF85E0001B0E35 /* ImageUtils.swift */,
 				18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */,
 				3EBE3E132F3706E50084AA1A /* MetalTextureFusionEngine.swift */,
 				3EBE3E142F3706E50084AA1A /* FusionShaders.metal */,
+				C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */,
+				C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */,
+				C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */,
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
@@ -461,6 +493,14 @@
 				18BC5C552EB34B55007AE83E /* MeshTextureBaker.swift in Sources */,
 				3EBE3E152F3706E50084AA1A /* MetalTextureFusionEngine.swift in Sources */,
 				3EBE3E162F3706E50084AA1A /* FusionShaders.metal in Sources */,
+				C5E2B0022F9A1C0D00AAA001 /* RoomScannerController.swift in Sources */,
+				C5E2B0042F9A1C0D00AAA001 /* RoomScannerController+Export.swift in Sources */,
+				C5E2B0062F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift in Sources */,
+				18E81C302EC6693F00B6AC1C /* Renderer.swift in Sources */,
+				18E81C312EC6693F00B6AC1C /* Shaders.metal in Sources */,
+				18E81C322EC6693F00B6AC1C /* ScanViewController.swift in Sources */,
+				18E81C332EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift in Sources */,
+				18E81C342EC6693F00B6AC1C /* MeshHelpers.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				1843C1742EBF85E4001B0E35 /* ImageUtils.swift in Sources */,
 			);

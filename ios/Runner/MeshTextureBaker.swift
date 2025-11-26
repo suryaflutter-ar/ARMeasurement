@@ -9,11 +9,6 @@ import CoreGraphics
 import UIKit
 import Accelerate
 import ModelIO
-#if canImport(USDKit)
-import USDKit
-#else
-import Darwin
-#endif
 import MetalKit
 import CoreVideo
 import CoreImage
@@ -223,52 +218,6 @@ public class FrameCaptureManager {
     public func reset() {
         capturedFrames.removeAll()
         frameCount = 0
-    }
-}
-
-// MARK: - USDZ Support Loader
-private enum USDZSupport {
-    private static var didAttemptLoad = false
-
-    static func ensureUSDKitLoaded() {
-        guard !didAttemptLoad else { return }
-        didAttemptLoad = true
-
-        #if canImport(USDKit)
-        print("ℹ️ USDKit framework available via Swift import")
-        #else
-        let candidatePaths = [
-            "/System/Library/PrivateFrameworks/USDKit.framework",
-            "/System/Library/SystemPrivateFrameworks/USDKit.framework",
-            "/System/Library/CoreServices/USDKit.framework"
-        ]
-
-        let fileManager = FileManager.default
-        for frameworkPath in candidatePaths {
-            let exists = fileManager.fileExists(atPath: frameworkPath)
-            guard exists else { continue }
-
-            if let bundle = Bundle(path: frameworkPath) {
-                if bundle.isLoaded {
-                    print("ℹ️ USDKit.framework already loaded from \(frameworkPath)")
-                    return
-                }
-
-                if bundle.load() {
-                    print("✅ USDKit.framework loaded from \(frameworkPath)")
-                    return
-                }
-            }
-
-            let dylibPath = frameworkPath + "/USDKit"
-            if dlopen(dylibPath, RTLD_NOW | RTLD_GLOBAL) != nil {
-                print("✅ USDKit framework loaded via dlopen: \(dylibPath)")
-                return
-            }
-        }
-
-        print("⚠️ Unable to locate or load USDKit.framework")
-        #endif
     }
 }
 
@@ -1238,7 +1187,6 @@ public final class MeshTextureBaker {
             try FileManager.default.removeItem(at: finalURL)
         }
         
-        USDZSupport.ensureUSDKitLoaded()
         guard MDLAsset.canExportFileExtension("usdz") else {
             throw MeshBakerError.exportFailed
         }
