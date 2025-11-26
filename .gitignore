@@ -32,6 +32,13 @@ Thumbs.db
 *.bak
 *.backup
 
+# Archive files (too large for git)
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
 # Local configuration files
 **/local.properties
 
