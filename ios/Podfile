@@ -30,6 +30,9 @@ flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
 
+  # ZIPFoundation for LiDAR Room Scan export functionality
+  pod 'ZIPFoundation', '~> 0.9'
+
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths
@@ -43,6 +46,10 @@ post_install do |installer|
       config.build_settings['DEBUG_INFORMATION_FORMAT'] = 'dwarf-with-dsym'
       config.build_settings['GCC_GENERATE_DEBUGGING_SYMBOLS'] = 'YES'
       config.build_settings['STRIP_INSTALLED_PRODUCT'] = 'YES'
+      
+      # Fix for Flutter framework header issues
+      config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+      config.build_settings['DEFINES_MODULE'] = 'YES'
     end
   end
 end

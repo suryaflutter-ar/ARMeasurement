@@ -30,6 +30,7 @@ PODS:
   - webview_flutter_wkwebview (0.0.1):
     - Flutter
     - FlutterMacOS
+  - ZIPFoundation (0.9.20)
 
 DEPENDENCIES:
   - arkit_plugin (from `.symlinks/plugins/arkit_plugin/ios`)
@@ -45,10 +46,12 @@ DEPENDENCIES:
   - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
   - url_launcher_ios (from `.symlinks/plugins/url_launcher_ios/ios`)
   - webview_flutter_wkwebview (from `.symlinks/plugins/webview_flutter_wkwebview/darwin`)
+  - ZIPFoundation (~> 0.9)
 
 SPEC REPOS:
   trunk:
     - GLTFSceneKit
+    - ZIPFoundation
 
 EXTERNAL SOURCES:
   arkit_plugin:
@@ -93,7 +96,8 @@ SPEC CHECKSUMS:
   sqflite_darwin: 5a7236e3b501866c1c9befc6771dfd73ffb8702d
   url_launcher_ios: bb13df5870e8c4234ca12609d04010a21be43dfa
   webview_flutter_wkwebview: 29eb20d43355b48fe7d07113835b9128f84e3af4
+  ZIPFoundation: dfd3d681c4053ff7e2f7350bc4e53b5dba3f5351
 
-PODFILE CHECKSUM: c1691fd7df580c669713c238d2091803ca66ace8
+PODFILE CHECKSUM: 3f576695b92df98268964ad25795d5501fae5b55
 
 COCOAPODS: 1.16.2

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:open_filex/open_filex.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_state.dart';
 import '../bloc/app_state_event.dart';
@@ -12,13 +11,9 @@ import '../models/device_capabilities.dart';
 import '../models/floor_plan.dart';
 import '../services/roomplan_service.dart';
 import '../services/floor_plan_storage_service.dart';
-import 'ar_measurement_screen.dart';
 import 'roomplan_screen.dart';
-import 'photo_capture_screen.dart';
 import 'floor_plan_screen.dart';
-import '../lidar_scanner.dart';
-import 'usdz_file_viewer.dart';
-import '../services/metal_texture_scan_service.dart';
+import '../features/lidar_room_scan/screens/lidar_room_scanner_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,15 +23,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  StreamSubscription<dynamic>? _lidarEventSubscription;
-  bool _isLidarScanActive = false;
-  
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _listenForLidarEvents();
     // Set current screen to home
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AppStateBloc>().add(const SetCurrentScreen(AppScreen.home));
@@ -53,120 +43,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _lidarEventSubscription?.cancel();
     super.dispose();
   }
 
-  void _listenForLidarEvents() {
-    _lidarEventSubscription?.cancel();
-    _lidarEventSubscription = LidarScanner.scanningEvents.listen(
-      _handleLidarEvent,
-      onError: (error) {
-        if (!mounted) return;
-        setState(() {
-          _isLidarScanActive = false;
-        });
-        _showSnack('LiDAR event error: $error', background: Colors.red);
-      },
-    );
-  }
-
-  void _handleLidarEvent(dynamic event) {
-    if (!mounted) {
-      return;
-    }
-
-    if (event is Map) {
-      final type = event['type']?.toString() ?? '';
-      final mode = event['mode']?.toString() ?? 'normal';
-      switch (type) {
-        case 'scanStarted':
-          setState(() {
-            _isLidarScanActive = true;
-          });
-          _showSnack(
-            'LiDAR scan started',
-            background: Colors.black87,
-          );
-          break;
-        case 'exportCompleted':
-          setState(() {
-            _isLidarScanActive = false;
-          });
-          final path = event['path']?.toString() ?? '';
-          unawaited(_handleExportedFile(path, mode: mode));
-          break;
-        case 'exportFailed':
-          setState(() {
-            _isLidarScanActive = false;
-          });
-          final message = event['message']?.toString() ?? 'Unknown error';
-          _showSnack('Export failed: $message', background: Colors.red);
-          break;
-        case 'exportUnknown':
-          setState(() {
-            _isLidarScanActive = false;
-          });
-          _showSnack('Scan finished with unknown result', background: Colors.orange);
-          break;
-        default:
-          break;
-      }
-    } else if (event is String) {
-      if (event == 'stopped') {
-        setState(() {
-          _isLidarScanActive = false;
-        });
-      } else if (event == 'started') {
-        setState(() {
-          _isLidarScanActive = true;
-        });
-      }
-    }
-  }
-
-  Future<void> _handleExportedFile(String path, {required String mode}) async {
-    if (!mounted) return;
-
-    if (path.isEmpty) {
-      _showSnack('Export failed: empty path', background: Colors.red);
-      return;
-    }
-
-    final fileName = path.split('/').isNotEmpty ? path.split('/').last : path;
-    final lowerPath = path.toLowerCase();
-
-    if (lowerPath.endsWith('.usdz')) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => USDZFileViewer(
-            usdzFilePath: path,
-            fileName: fileName,
-          ),
-        ),
-      );
-    } else if (lowerPath.endsWith('.zip')) {
-      try {
-        await OpenFilex.open(path);
-        _showSnack('Advanced package saved: $fileName', background: Colors.green);
-      } catch (e) {
-        _showSnack('Could not open package: $e', background: Colors.orange);
-      }
-    } else {
-      _showSnack('Export completed: $fileName', background: Colors.green);
-    }
-  }
-
-  void _showSnack(String message, {Color background = Colors.black87}) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: background,
-      ),
-    );
-  }
 
   void _showErrorDialog(String message) {
     if (!mounted) return;
@@ -186,112 +65,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
 
-  Future<void> _launchLiDARScan({required bool advanced}) async {
-    if (_isLidarScanActive) {
-      _showSnack(
-        'A LiDAR scan is already in progress',
-        background: Colors.orange,
-      );
-      return;
-    }
-
-    try {
-      // Advanced mode is no longer used (replaced by Metal Texture Scan)
-      // Keep parameter for backward compatibility but always set to false
-      await LidarScanner.setAdvancedMode(false);
-      await LidarScanner.setFusionMode(true);
-      await LidarScanner.startScan();
-      if (!mounted) return;
-      setState(() {
-        _isLidarScanActive = true;
-      });
-      _showSnack(
-        'Launching LiDAR scan...',
-        background: Colors.black87,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLidarScanActive = false;
-      });
-      _showSnack('Error starting LiDAR scan: $e', background: Colors.red);
-    }
-  }
-
-  /// Start Metal World Texture Scan using MetalWorldTextureScanModule
-  Future<void> _startMetalWorldTextureScan() async {
-    if (_isLidarScanActive) {
-      _showSnack(
-        'A scan is already in progress',
-        background: Colors.orange,
-      );
-      return;
-    }
-
-    try {
-      if (!mounted) return;
-      _showSnack(
-        '🎨 Starting Metal World Texture Scan...',
-        background: const Color(0xFF8B5CF6),
-      );
-      
-      final result = await MetalTextureScanService.startScan();
-      
-      if (!mounted) return;
-      
-      // The scan is presented modally, so we don't need to track state
-      // The result will contain export paths when scan completes
-      final status = result['status'] as String? ?? 'unknown';
-      
-      if (status == 'completed') {
-        final meshPath = result['meshPath'] as String?;
-        final texturePath = result['texturePath'] as String?;
-        final usdzPath = result['usdzPath'] as String?;
-        
-        // Show completion message
-        _showSnack(
-          '✅ Scan completed!\nMesh: ${meshPath != null ? "✓" : "✗"}\nTexture: ${texturePath != null ? "✓" : "✗"}\nUSDZ: ${usdzPath != null ? "✓" : "✗"}',
-          background: Colors.green,
-        );
-        
-        // Automatically navigate to USDZ viewer if USDZ file was generated
-        if (usdzPath != null && usdzPath.isNotEmpty) {
-          // Wait a moment for the scan view to dismiss
-          await Future.delayed(const Duration(milliseconds: 500));
-          
-          if (!mounted) return;
-          
-          final fileName = usdzPath.split('/').isNotEmpty 
-              ? usdzPath.split('/').last 
-              : 'Metal World Texture Scan';
-          
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => USDZFileViewer(
-                usdzFilePath: usdzPath,
-                fileName: fileName,
-              ),
-            ),
-          );
-        } else if (meshPath != null && meshPath.isNotEmpty) {
-          // If no USDZ but OBJ exists, show message
-          _showSnack(
-            '✅ OBJ mesh exported: ${meshPath.split('/').last}\nUSDZ export may be in progress...',
-            background: Colors.blue,
-          );
-        }
-      } else {
-        _showSnack(
-          '✅ Metal World Texture Scan started\nMove your device slowly around the room',
-          background: Colors.green,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showSnack('❌ Error starting Metal World Texture Scan: $e', background: Colors.red);
-    }
-  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -546,44 +319,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 768;
-            final buttons = [
-              _buildScanButton(
-                title: 'Quick Scan',
-                description: 'Fast 3D room model\nClean USDZ + JSON\n2-3 minutes',
-                icon: Icons.speed,
-                color: const Color(0xFF10B981),
-                onTap: () => _startQuickScan(),
-              ),
-              _buildScanButton(
-                title: 'Detailed Scan',
-                description: 'Real-time mesh model\nEnhanced USDZ + JSON\n5-7 minutes',
-                icon: Icons.precision_manufacturing,
-                color: const Color(0xFF6366F1),
-                onTap: () => _startDetailedScan(),
-              ),
-            ];
-
-            if (isWide) {
-              return Row(
-                children: [
-                  Expanded(child: buttons[0]),
-                  const SizedBox(width: 16),
-                  Expanded(child: buttons[1]),
-                ],
-              );
-            }
-
-            return Column(
-              children: [
-                buttons[0],
-                const SizedBox(height: 16),
-                buttons[1],
-              ],
-            );
-          },
+        _buildScanButton(
+          title: 'Quick Scan',
+          description: 'Fast 3D room model\nClean USDZ + JSON\n2-3 minutes',
+          icon: Icons.speed,
+          color: const Color(0xFF10B981),
+          onTap: () => _startQuickScan(),
+        ),
+        
+        const SizedBox(height: 16),
+        
+        _buildScanButton(
+          title: 'LiDAR Room Scan',
+          description: 'LiDAR-enhanced scanning\nHigh precision 3D mesh\nEnhanced depth detection',
+          icon: Icons.sensors,
+          color: const Color(0xFF6366F1),
+          onTap: () => _startLiDARRoomScan(),
         ),
         
         const SizedBox(height: 24),
@@ -736,6 +487,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _startLiDARRoomScan() async {
+    try {
+      // Check if device has LiDAR
+      final capabilities = context.read<AppStateBloc>().state.deviceCapabilities;
+      if (capabilities == null || !capabilities.hasLiDAR) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('LiDAR Room Scan requires a device with LiDAR sensor (iPhone 12 Pro or later)'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+
+      // Navigate to LiDAR Room Scanner screen
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const LiDARRoomScannerScreen(),
+            settings: const RouteSettings(name: '/lidar-room-scanner'),
+          ),
+        );
+      }
+      
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error starting LiDAR scan: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _generateFloorPlanFromRoomPlan() async {
     try {
       // Show loading indicator
@@ -812,47 +602,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
 
 
-  void _startDetailedScan() async {
-    if (!mounted) return;
-
-    final selection = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.view_in_ar),
-                title: const Text('Normal scan'),
-                subtitle: const Text('Export USDZ locally on device'),
-                onTap: () => Navigator.of(context).pop('normal'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.texture),
-                title: const Text('Advanced Scan'),
-                subtitle: const Text('Generate OBJ/MTL + Textures Zip For Server'),
-                onTap: () => Navigator.of(context).pop('metal_texture'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (selection == null) {
-      return;
-    }
-
-    // Handle Metal Texture Scan (Advanced Scan)
-    if (selection == 'metal_texture') {
-      await _startMetalWorldTextureScan();
-      return;
-    }
-
-    // Handle Normal scan (advanced is always false now)
-    await _launchLiDARScan(advanced: false);
-  }
 
   String _getModeDisplayName(MeasurementMode mode) {
     switch (mode) {
@@ -875,113 +624,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     print(logMessage); // Console log
   }
 
-  void _startARMeasurement([MeasurementMode? mode]) {
-    final capabilities = context.read<AppStateBloc>().state.deviceCapabilities;
-    
-    _addDebugLog('🔍 Device capabilities check:');
-    _addDebugLog('  - RoomPlan: ${capabilities?.supportsRoomPlan ?? 'null'}');
-    _addDebugLog('  - LiDAR: ${capabilities?.hasLiDAR ?? 'null'}');
-    _addDebugLog('  - Device Model: ${capabilities?.deviceModel ?? 'null'}');
-    
-    if (capabilities == null) {
-      // Fallback to basic AR if capabilities not loaded
-      _addDebugLog('⚠️ Capabilities null - falling back to basic AR');
-      _startARMeasurementScreen(MeasurementMode.basicAR);
-      return;
-    }
-    
-    // Professional devices (LiDAR + RoomPlan) → Direct RoomPlan flow
-    if (capabilities.supportsRoomPlan && capabilities.hasLiDAR) {
-      _addDebugLog('🚀 Professional device detected - routing to RoomPlan');
-      _startRoomPlanDirect();
-      return; // IMPORTANT: Return here to prevent fallback
-    }
-    
-    // Basic devices → AR measurement screen with appropriate mode
-    final detectedMode = mode ?? _detectBestMeasurementMode();
-    _addDebugLog('📱 Basic device detected - routing to AR screen with mode: $detectedMode');
-    _startARMeasurementScreen(detectedMode);
-  }
-
-  void _startRoomPlanDirect() {
-    _addDebugLog('🚀 Starting direct RoomPlan flow for professional device');
-    context.read<AppStateBloc>().add(SetMeasurementMode(MeasurementMode.roomPlan));
-    
-    // Navigate directly to RoomPlan screen (bypass AR measurement screen)
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const RoomPlanScreen(), // Direct RoomPlan screen
-      ),
-    );
-  }
-
-  void _startARMeasurementScreen(MeasurementMode mode) {
-    _addDebugLog('📱 Starting AR measurement screen for basic device');
-    context.read<AppStateBloc>().add(SetMeasurementMode(mode));
-    
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ARMeasurementScreen(),
-      ),
-    );
-  }
-
-  MeasurementMode _detectBestMeasurementMode() {
-    final capabilities = context.read<AppStateBloc>().state.deviceCapabilities;
-    if (capabilities == null) return MeasurementMode.basicAR;
-
-    // This method is only called for basic devices (not professional devices)
-    // Professional devices are handled by _startRoomPlanDirect() above
-    
-    // Priority order for basic devices: LiDAR > Depth Camera > Basic AR
-    if (capabilities.hasLiDAR) {
-      return MeasurementMode.lidar;
-    } else if (capabilities.hasDepthCamera) {
-      return MeasurementMode.depthCamera;
-    } else {
-      return MeasurementMode.basicAR;
-    }
-  }
-
-  String _getARMeasurementDescription(DeviceCapabilities capabilities) {
-    if (capabilities.supportsRoomPlan && capabilities.hasLiDAR) {
-      return 'Professional-grade accuracy using RoomPlan + LiDAR + ARKit fusion';
-    } else if (capabilities.supportsRoomPlan) {
-      return 'Professional room scanning with Apple\'s RoomPlan technology';
-    } else if (capabilities.hasLiDAR) {
-      return 'Real-time 3D measurement with LiDAR technology';
-    } else if (capabilities.hasDepthCamera) {
-      return 'Enhanced AR measurement with depth camera';
-    } else {
-      return 'Use augmented reality for manual measurements';
-    }
-  }
-
-  String _getARMeasurementLabel(DeviceCapabilities capabilities) {
-    if (capabilities.supportsRoomPlan && capabilities.hasLiDAR) {
-      return 'PROFESSIONAL';
-    } else if (capabilities.supportsRoomPlan) {
-      return 'ROOMPLAN';
-    } else if (capabilities.hasLiDAR) {
-      return 'LIDAR';
-    } else if (capabilities.hasDepthCamera) {
-      return 'ENHANCED';
-    } else {
-      return 'ARKIT';
-    }
-  }
-
-  void _startPhotoCapture() {
-    context.read<AppStateBloc>().add(const SetMeasurementMode(MeasurementMode.photoProcessing));
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const PhotoCaptureScreen(),
-      ),
-    );
-  }
 
   Widget _buildRecentScansSection() {
     return Column(

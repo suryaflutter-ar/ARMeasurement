@@ -51,6 +51,8 @@
 	<string>This app needs camera access to capture photos for room measurement and AR scanning.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app needs photo library access to save captured images.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>This app needs photo library write access to save exported scan textures and images.</string>
 	
 	<!-- AR Kit requirements -->
 	<key>UIRequiredDeviceCapabilities</key>
@@ -61,6 +63,10 @@
 	<!-- AR Session Configuration -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app may use location for enhanced AR tracking accuracy.</string>
+	
+	<!-- ARKit Usage Description (required for AR features) -->
+	<key>NSARKitUsageDescription</key>
+	<string>This app uses ARKit to scan rooms and create 3D models using LiDAR technology.</string>
 	
 	<!-- Device orientation for AR -->
 	<key>UIRequiresFullScreen</key>

@@ -8,26 +8,31 @@
 
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
-		1843C1742EBF85E4001B0E35 /* ImageUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1843C1732EBF85E0001B0E35 /* ImageUtils.swift */; };
-		18BC5C552EB34B55007AE83E /* MeshTextureBaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */; };
-		18E81C302EC6693F00B6AC1C /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2C2EC6693F00B6AC1C /* Renderer.swift */; };
-		18E81C312EC6693F00B6AC1C /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2E2EC6693F00B6AC1C /* Shaders.metal */; };
-		18E81C322EC6693F00B6AC1C /* ScanViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */; };
-		18E81C332EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */; };
-		18E81C342EC6693F00B6AC1C /* MeshHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */; };
+		18DE94992ED7126300EA3A77 /* USDZViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94952ED7126300EA3A77 /* USDZViewer.swift */; };
+		18DE949A2ED7126300EA3A77 /* USDZPaintViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94932ED7126300EA3A77 /* USDZPaintViewer.swift */; };
+		18DE949B2ED7126300EA3A77 /* DeviceCapabilitiesHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE948D2ED7126300EA3A77 /* DeviceCapabilitiesHandler.swift */; };
+		18DE949C2ED7126300EA3A77 /* MaterialCustomizationHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE948F2ED7126300EA3A77 /* MaterialCustomizationHandler.swift */; };
+		18DE94B52ED730AF00EA3A77 /* ScanManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94B32ED730AF00EA3A77 /* ScanManifest.swift */; };
+		18DE94B62ED730AF00EA3A77 /* DepthCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94A62ED730AF00EA3A77 /* DepthCaptureManager.swift */; };
+		18DE94B72ED730AF00EA3A77 /* MeshCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94AA2ED730AF00EA3A77 /* MeshCaptureManager.swift */; };
+		18DE94B82ED730AF00EA3A77 /* PhotoCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94B02ED730AF00EA3A77 /* PhotoCaptureManager.swift */; };
+		18DE94B92ED730AF00EA3A77 /* PhotoFrameCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94AB2ED730AF00EA3A77 /* PhotoFrameCaptureManager.swift */; };
+		18DE94BA2ED730AF00EA3A77 /* ManifestBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94A92ED730AF00EA3A77 /* ManifestBuilder.swift */; };
+		18DE94BB2ED730AF00EA3A77 /* ZipExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94AD2ED730AF00EA3A77 /* ZipExporter.swift */; };
+		18DE94BC2ED730AF00EA3A77 /* HybridScanManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94A82ED730AF00EA3A77 /* HybridScanManifest.swift */; };
+		18DE94BD2ED730AF00EA3A77 /* ScanManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94AC2ED730AF00EA3A77 /* ScanManager.swift */; };
+		18DE94BE2ED730AF00EA3A77 /* LiDARRoomScanHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94AF2ED730AF00EA3A77 /* LiDARRoomScanHandler.swift */; };
+		18DE94BF2ED730AF00EA3A77 /* RoomScannerController+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94B22ED730AF00EA3A77 /* RoomScannerController+Export.swift */; };
+		18DE94C02ED730AF00EA3A77 /* FileUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94A72ED730AF00EA3A77 /* FileUtils.swift */; };
+		18DE94C12ED730AF00EA3A77 /* RoomScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DE94B12ED730AF00EA3A77 /* RoomScannerController.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
-		3EBE3E152F3706E50084AA1A /* MetalTextureFusionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EBE3E132F3706E50084AA1A /* MetalTextureFusionEngine.swift */; };
-		3EBE3E162F3706E50084AA1A /* FusionShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 3EBE3E142F3706E50084AA1A /* FusionShaders.metal */; };
 		6ECE81EB239BADE5F91206B2 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 684B33F17EB437B6EC92608B /* Pods_Runner.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A1D8E7EACFD4E54CC57FAE7D /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE6E781FA4107F3CE7F63687 /* Pods_RunnerTests.framework */; };
-		C5E2B0022F9A1C0D00AAA001 /* RoomScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */; };
-		C5E2B0042F9A1C0D00AAA001 /* RoomScannerController+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */; };
-		C5E2B0062F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,19 +75,27 @@
 /* Begin PBXFileReference section */
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
-		1843C1732EBF85E0001B0E35 /* ImageUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageUtils.swift; sourceTree = "<group>"; };
 		1859AE612EBE205F000E26C2 /* ZIPFoundation.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = ZIPFoundation.xcodeproj; sourceTree = "<group>"; };
-		18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshTextureBaker.swift; sourceTree = "<group>"; };
-		18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshHelpers.swift; sourceTree = "<group>"; };
-		18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalWorldTextureScanCoordinator.swift; sourceTree = "<group>"; };
-		18E81C2C2EC6693F00B6AC1C /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
-		18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanViewController.swift; sourceTree = "<group>"; };
-		18E81C2E2EC6693F00B6AC1C /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		18DE948D2ED7126300EA3A77 /* DeviceCapabilitiesHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCapabilitiesHandler.swift; sourceTree = "<group>"; };
+		18DE948F2ED7126300EA3A77 /* MaterialCustomizationHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialCustomizationHandler.swift; sourceTree = "<group>"; };
+		18DE94932ED7126300EA3A77 /* USDZPaintViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USDZPaintViewer.swift; sourceTree = "<group>"; };
+		18DE94952ED7126300EA3A77 /* USDZViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USDZViewer.swift; sourceTree = "<group>"; };
+		18DE94A62ED730AF00EA3A77 /* DepthCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepthCaptureManager.swift; sourceTree = "<group>"; };
+		18DE94A72ED730AF00EA3A77 /* FileUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileUtils.swift; sourceTree = "<group>"; };
+		18DE94A82ED730AF00EA3A77 /* HybridScanManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridScanManifest.swift; sourceTree = "<group>"; };
+		18DE94A92ED730AF00EA3A77 /* ManifestBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManifestBuilder.swift; sourceTree = "<group>"; };
+		18DE94AA2ED730AF00EA3A77 /* MeshCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshCaptureManager.swift; sourceTree = "<group>"; };
+		18DE94AB2ED730AF00EA3A77 /* PhotoFrameCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFrameCaptureManager.swift; sourceTree = "<group>"; };
+		18DE94AC2ED730AF00EA3A77 /* ScanManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanManager.swift; sourceTree = "<group>"; };
+		18DE94AD2ED730AF00EA3A77 /* ZipExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipExporter.swift; sourceTree = "<group>"; };
+		18DE94AF2ED730AF00EA3A77 /* LiDARRoomScanHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiDARRoomScanHandler.swift; sourceTree = "<group>"; };
+		18DE94B02ED730AF00EA3A77 /* PhotoCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureManager.swift; sourceTree = "<group>"; };
+		18DE94B12ED730AF00EA3A77 /* RoomScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScannerController.swift; sourceTree = "<group>"; };
+		18DE94B22ED730AF00EA3A77 /* RoomScannerController+Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomScannerController+Export.swift"; sourceTree = "<group>"; };
+		18DE94B32ED730AF00EA3A77 /* ScanManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanManifest.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
-		3EBE3E132F3706E50084AA1A /* MetalTextureFusionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalTextureFusionEngine.swift; sourceTree = "<group>"; };
-		3EBE3E142F3706E50084AA1A /* FusionShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = FusionShaders.metal; sourceTree = "<group>"; };
 		53BB06F846686C318E9AA383 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		684B33F17EB437B6EC92608B /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -98,9 +111,6 @@
 		994FE4B5194FC92C63279C46 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		A26747E66EE350B9C0D713DA /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		AC7B8E02C7E8597CB96399FA /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
-		C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScannerController.swift; sourceTree = "<group>"; };
-		C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoomScannerController+Export.swift"; sourceTree = "<group>"; };
-		C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScannerEventStreamHandler.swift; sourceTree = "<group>"; };
 		D3E574A63C0967115C7AEFCA /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		DFB949B914DFF8C0977E2F44 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		EE6E781FA4107F3CE7F63687 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -135,16 +145,76 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		18E81C2F2EC6693F00B6AC1C /* MetalWorldTextureScanModule */ = {
+		18DE948E2ED7126300EA3A77 /* DeviceCapabilities */ = {
 			isa = PBXGroup;
 			children = (
-				18E81C2A2EC6693F00B6AC1C /* MeshHelpers.swift */,
-				18E81C2B2EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift */,
-				18E81C2C2EC6693F00B6AC1C /* Renderer.swift */,
-				18E81C2D2EC6693F00B6AC1C /* ScanViewController.swift */,
-				18E81C2E2EC6693F00B6AC1C /* Shaders.metal */,
+				18DE948D2ED7126300EA3A77 /* DeviceCapabilitiesHandler.swift */,
 			);
-			path = MetalWorldTextureScanModule;
+			path = DeviceCapabilities;
+			sourceTree = "<group>";
+		};
+		18DE94902ED7126300EA3A77 /* MaterialCustomization */ = {
+			isa = PBXGroup;
+			children = (
+				18DE948F2ED7126300EA3A77 /* MaterialCustomizationHandler.swift */,
+			);
+			path = MaterialCustomization;
+			sourceTree = "<group>";
+		};
+		18DE94942ED7126300EA3A77 /* USDZPaint */ = {
+			isa = PBXGroup;
+			children = (
+				18DE94932ED7126300EA3A77 /* USDZPaintViewer.swift */,
+			);
+			path = USDZPaint;
+			sourceTree = "<group>";
+		};
+		18DE94962ED7126300EA3A77 /* USDZViewer */ = {
+			isa = PBXGroup;
+			children = (
+				18DE94952ED7126300EA3A77 /* USDZViewer.swift */,
+			);
+			path = USDZViewer;
+			sourceTree = "<group>";
+		};
+		18DE94982ED7126300EA3A77 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				18DE94B42ED730AF00EA3A77 /* LiDARRoomScan */,
+				18DE948E2ED7126300EA3A77 /* DeviceCapabilities */,
+				18DE94902ED7126300EA3A77 /* MaterialCustomization */,
+				18DE94942ED7126300EA3A77 /* USDZPaint */,
+				18DE94962ED7126300EA3A77 /* USDZViewer */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		18DE94AE2ED730AF00EA3A77 /* ScanPipeline */ = {
+			isa = PBXGroup;
+			children = (
+				18DE94A62ED730AF00EA3A77 /* DepthCaptureManager.swift */,
+				18DE94A72ED730AF00EA3A77 /* FileUtils.swift */,
+				18DE94A82ED730AF00EA3A77 /* HybridScanManifest.swift */,
+				18DE94A92ED730AF00EA3A77 /* ManifestBuilder.swift */,
+				18DE94AA2ED730AF00EA3A77 /* MeshCaptureManager.swift */,
+				18DE94AB2ED730AF00EA3A77 /* PhotoFrameCaptureManager.swift */,
+				18DE94AC2ED730AF00EA3A77 /* ScanManager.swift */,
+				18DE94AD2ED730AF00EA3A77 /* ZipExporter.swift */,
+			);
+			path = ScanPipeline;
+			sourceTree = "<group>";
+		};
+		18DE94B42ED730AF00EA3A77 /* LiDARRoomScan */ = {
+			isa = PBXGroup;
+			children = (
+				18DE94AE2ED730AF00EA3A77 /* ScanPipeline */,
+				18DE94AF2ED730AF00EA3A77 /* LiDARRoomScanHandler.swift */,
+				18DE94B02ED730AF00EA3A77 /* PhotoCaptureManager.swift */,
+				18DE94B12ED730AF00EA3A77 /* RoomScannerController.swift */,
+				18DE94B22ED730AF00EA3A77 /* RoomScannerController+Export.swift */,
+				18DE94B32ED730AF00EA3A77 /* ScanManifest.swift */,
+			);
+			path = LiDARRoomScan;
 			sourceTree = "<group>";
 		};
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
@@ -190,14 +260,7 @@
 		97C146F01CF9000F007C117D /* Runner */ = {
 			isa = PBXGroup;
 			children = (
-				18E81C2F2EC6693F00B6AC1C /* MetalWorldTextureScanModule */,
-				1843C1732EBF85E0001B0E35 /* ImageUtils.swift */,
-				18BC5C542EB34B55007AE83E /* MeshTextureBaker.swift */,
-				3EBE3E132F3706E50084AA1A /* MetalTextureFusionEngine.swift */,
-				3EBE3E142F3706E50084AA1A /* FusionShaders.metal */,
-				C5E2B0012F9A1C0D00AAA001 /* RoomScannerController.swift */,
-				C5E2B0032F9A1C0D00AAA001 /* RoomScannerController+Export.swift */,
-				C5E2B0052F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift */,
+				18DE94982ED7126300EA3A77 /* Features */,
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
@@ -285,7 +348,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1510;
+				LastUpgradeCheck = 2600;
 				ORGANIZATIONNAME = "";
 				TargetAttributes = {
 					331C8080294A63A400263BE5 = {
@@ -489,20 +552,25 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				18DE94992ED7126300EA3A77 /* USDZViewer.swift in Sources */,
+				18DE949A2ED7126300EA3A77 /* USDZPaintViewer.swift in Sources */,
+				18DE949B2ED7126300EA3A77 /* DeviceCapabilitiesHandler.swift in Sources */,
+				18DE949C2ED7126300EA3A77 /* MaterialCustomizationHandler.swift in Sources */,
+				18DE94B52ED730AF00EA3A77 /* ScanManifest.swift in Sources */,
+				18DE94B62ED730AF00EA3A77 /* DepthCaptureManager.swift in Sources */,
+				18DE94B72ED730AF00EA3A77 /* MeshCaptureManager.swift in Sources */,
+				18DE94B82ED730AF00EA3A77 /* PhotoCaptureManager.swift in Sources */,
+				18DE94B92ED730AF00EA3A77 /* PhotoFrameCaptureManager.swift in Sources */,
+				18DE94BA2ED730AF00EA3A77 /* ManifestBuilder.swift in Sources */,
+				18DE94BB2ED730AF00EA3A77 /* ZipExporter.swift in Sources */,
+				18DE94BC2ED730AF00EA3A77 /* HybridScanManifest.swift in Sources */,
+				18DE94BD2ED730AF00EA3A77 /* ScanManager.swift in Sources */,
+				18DE94BE2ED730AF00EA3A77 /* LiDARRoomScanHandler.swift in Sources */,
+				18DE94BF2ED730AF00EA3A77 /* RoomScannerController+Export.swift in Sources */,
+				18DE94C02ED730AF00EA3A77 /* FileUtils.swift in Sources */,
+				18DE94C12ED730AF00EA3A77 /* RoomScannerController.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
-				18BC5C552EB34B55007AE83E /* MeshTextureBaker.swift in Sources */,
-				3EBE3E152F3706E50084AA1A /* MetalTextureFusionEngine.swift in Sources */,
-				3EBE3E162F3706E50084AA1A /* FusionShaders.metal in Sources */,
-				C5E2B0022F9A1C0D00AAA001 /* RoomScannerController.swift in Sources */,
-				C5E2B0042F9A1C0D00AAA001 /* RoomScannerController+Export.swift in Sources */,
-				C5E2B0062F9A1C0D00AAA001 /* RoomScannerEventStreamHandler.swift in Sources */,
-				18E81C302EC6693F00B6AC1C /* Renderer.swift in Sources */,
-				18E81C312EC6693F00B6AC1C /* Shaders.metal in Sources */,
-				18E81C322EC6693F00B6AC1C /* ScanViewController.swift in Sources */,
-				18E81C332EC6693F00B6AC1C /* MetalWorldTextureScanCoordinator.swift in Sources */,
-				18E81C342EC6693F00B6AC1C /* MeshHelpers.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
-				1843C1742EBF85E4001B0E35 /* ImageUtils.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -560,6 +628,7 @@
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_STRICT_PROTOTYPES = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
@@ -582,6 +651,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
@@ -687,6 +757,7 @@
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_STRICT_PROTOTYPES = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
@@ -716,6 +787,7 @@
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -744,6 +816,7 @@
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
 				CLANG_WARN_STRICT_PROTOTYPES = YES;
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
@@ -766,6 +839,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
