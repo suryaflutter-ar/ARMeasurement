@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../services/lidar_room_scanner_service.dart';
 
 class LiDARRoomScannerScreen extends StatefulWidget {
