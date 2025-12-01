@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path_provider/path_provider.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_state.dart';
 import '../models/floor_plan.dart';
@@ -102,10 +101,12 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       );
     }
 
-    return WillPopScope(
-      onWillPop: () async {
-        Navigator.of(context).pop();
-        return false; // Prevent default back behavior since we handle it manually
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (!didPop) {
+          Navigator.of(context).pop();
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -179,7 +180,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
             color: Theme.of(context).cardColor,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withValues(alpha: 0.1),
                 blurRadius: 4,
                 offset: const Offset(0, -2),
               ),
@@ -353,18 +354,18 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   }
 
   Future<String?> _getUsdzFilePath(FloorPlan floorPlan) async {
-    print('🔍 DEBUG: Starting USDZ file path resolution for floor plan: ${floorPlan.id}');
+    debugPrint('🔍 DEBUG: Starting USDZ file path resolution for floor plan: ${floorPlan.id}');
 
     try {
       final roomPlanUsdzPath = await RoomPlanService.getUsdzFilePath();
       if (roomPlanUsdzPath != null &&
           roomPlanUsdzPath.isNotEmpty &&
           await File(roomPlanUsdzPath).exists()) {
-        print('🏠 FloorPlan: Using USDZ path from RoomPlan service: $roomPlanUsdzPath');
+        debugPrint('🏠 FloorPlan: Using USDZ path from RoomPlan service: $roomPlanUsdzPath');
         return roomPlanUsdzPath;
       }
     } catch (e) {
-      print('🏠 FloorPlan: Error getting USDZ path from RoomPlan service: $e');
+      debugPrint('🏠 FloorPlan: Error getting USDZ path from RoomPlan service: $e');
     }
 
     RecentFloorPlan? storedPlan;
@@ -407,57 +408,11 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       }
     }
 
-    print('🏠 FloorPlan: No USDZ file found for floor plan: ${floorPlan.name}');
+    debugPrint('🏠 FloorPlan: No USDZ file found for floor plan: ${floorPlan.name}');
     return null;
   }
 
-  Future<String?> _getBundlePath(String assetPath) async {
-    try {
-      // For iOS, try to get the bundle path
-      if (Platform.isIOS) {
-        final bundlePath = await _getIOSBundlePath(assetPath);
-        return bundlePath;
-      }
-      return null;
-    } catch (e) {
-      print('🔍 DEBUG: Error getting bundle path for $assetPath: $e');
-      return null;
-    }
-  }
-
-  Future<String?> _getIOSBundlePath(String assetPath) async {
-    try {
-      // Use path_provider to get the bundle path
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bundlePath = assetPath.replaceFirst('assets/', '');
-      final fullPath = '${appDocDir.path}/$bundlePath';
-      
-      print('🔍 DEBUG: Trying iOS bundle path: $fullPath');
-      
-      // Also try the Flutter asset path resolution
-      final flutterAssetPath = await _resolveFlutterAssetPath(assetPath);
-      if (flutterAssetPath != null) {
-        print('🔍 DEBUG: Flutter asset path resolved: $flutterAssetPath');
-        return flutterAssetPath;
-      }
-      
-      return fullPath;
-    } catch (e) {
-      print('🔍 DEBUG: Error resolving iOS bundle path: $e');
-      return null;
-    }
-  }
-
-  Future<String?> _resolveFlutterAssetPath(String assetPath) async {
-    try {
-      // This is a simplified approach - in a real app you might need
-      // to use platform channels to get the actual bundle path
-      return null; // Placeholder - implement based on your needs
-    } catch (e) {
-      print('🔍 DEBUG: Error resolving Flutter asset path: $e');
-      return null;
-    }
-  }
+  // Removed unused _getBundlePath, _getIOSBundlePath, and _resolveFlutterAssetPath methods
 
 
   void _showViewOptions() {
@@ -687,7 +642,7 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withOpacity(0.1),
+        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -784,9 +739,9 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
+                      color: Colors.blue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                      border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       doorText,
@@ -826,23 +781,23 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
     Color bgColor, borderColor, textColor;
     switch (title) {
       case 'Doors':
-        bgColor = Colors.green.withOpacity(0.1);
-        borderColor = Colors.green.withOpacity(0.3);
+        bgColor = Colors.green.withValues(alpha: 0.1);
+        borderColor = Colors.green.withValues(alpha: 0.3);
         textColor = Colors.green.shade700;
         break;
       case 'Windows':
-        bgColor = Colors.orange.withOpacity(0.1);
-        borderColor = Colors.orange.withOpacity(0.3);
+        bgColor = Colors.orange.withValues(alpha: 0.1);
+        borderColor = Colors.orange.withValues(alpha: 0.3);
         textColor = Colors.orange.shade700;
         break;
       case 'Openings':
-        bgColor = Colors.purple.withOpacity(0.1);
-        borderColor = Colors.purple.withOpacity(0.3);
+        bgColor = Colors.purple.withValues(alpha: 0.1);
+        borderColor = Colors.purple.withValues(alpha: 0.3);
         textColor = Colors.purple.shade700;
         break;
       default:
-        bgColor = Colors.grey.withOpacity(0.1);
-        borderColor = Colors.grey.withOpacity(0.3);
+        bgColor = Colors.grey.withValues(alpha: 0.1);
+        borderColor = Colors.grey.withValues(alpha: 0.3);
         textColor = Colors.grey.shade700;
     }
     
@@ -967,9 +922,9 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -987,7 +942,7 @@ class _FloorPlanDetailsScreenState extends State<_FloorPlanDetailsScreen> {
             '$label ($count)',
             style: TextStyle(
               fontSize: 12,
-              color: color.withOpacity(0.8),
+              color: color.withValues(alpha: 0.8),
                 fontWeight: FontWeight.w500,
             ),
           ),

@@ -42,9 +42,9 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
   }
 
   Future<void> _validateModel() async {
-    print('🏠 3D Viewer: Starting validation...');
-    print('🏠 3D Viewer: USDZ path: ${widget.usdzFilePath}');
-    print('🏠 3D Viewer: Path length: ${widget.usdzFilePath?.length ?? 0}');
+    debugPrint('🏠 3D Viewer: Starting validation...');
+    debugPrint('🏠 3D Viewer: USDZ path: ${widget.usdzFilePath}');
+    debugPrint('🏠 3D Viewer: Path length: ${widget.usdzFilePath?.length ?? 0}');
     
     setState(() {
       _isLoading = true;
@@ -56,24 +56,24 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
         _errorMessage = 'USDZ file not available for this scan';
         _isLoading = false;
       });
-      print('🏠 3D Viewer: ⚠️ No USDZ file - RoomPlan did not generate 3D model');
-      print('🏠 3D Viewer: This is expected - not all scans produce USDZ files');
+      debugPrint('🏠 3D Viewer: ⚠️ No USDZ file - RoomPlan did not generate 3D model');
+      debugPrint('🏠 3D Viewer: This is expected - not all scans produce USDZ files');
       return;
     }
 
     final file = File(widget.usdzFilePath!);
-    print('🏠 3D Viewer: Checking file existence: ${file.path}');
-    print('🏠 3D Viewer: File parent directory: ${file.parent.path}');
+    debugPrint('🏠 3D Viewer: Checking file existence: ${file.path}');
+    debugPrint('🏠 3D Viewer: File parent directory: ${file.parent.path}');
     
     // Check if parent directory exists
     final parentDir = Directory(file.parent.path);
     final parentExists = await parentDir.exists();
-    print('🏠 3D Viewer: Parent directory exists: $parentExists');
+    debugPrint('🏠 3D Viewer: Parent directory exists: $parentExists');
     
     if (parentExists) {
       // List files in parent directory for debugging
       final files = await parentDir.list().toList();
-      print('🏠 3D Viewer: Files in directory: ${files.map((f) => f.path.split('/').last).join(', ')}');
+      debugPrint('🏠 3D Viewer: Files in directory: ${files.map((f) => f.path.split('/').last).join(', ')}');
     }
     
     // Retry logic for file existence check (file might still be writing)
@@ -85,7 +85,7 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
       fileExists = await file.exists();
       if (!fileExists) {
         retryCount++;
-        print('🏠 3D Viewer: File not found, retry $retryCount/$maxRetries...');
+        debugPrint('🏠 3D Viewer: File not found, retry $retryCount/$maxRetries...');
         await Future.delayed(const Duration(milliseconds: 200));
       }
     }
@@ -95,19 +95,19 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
         _errorMessage = 'File not found after $maxRetries retries: ${file.path}';
         _isLoading = false;
       });
-      print('🏠 3D Viewer: ❌ File does not exist after retries: ${file.path}');
+      debugPrint('🏠 3D Viewer: ❌ File does not exist after retries: ${file.path}');
       return;
     }
 
     final fileSize = await file.length();
-    print('🏠 3D Viewer: ✅ File exists, size: $fileSize bytes');
+    debugPrint('🏠 3D Viewer: ✅ File exists, size: $fileSize bytes');
     
     setState(() {
       _isLoading = false;
       _errorMessage = null;
     });
     
-    print('🏠 3D Viewer: ✅ Validation complete, ready to show 3D model');
+    debugPrint('🏠 3D Viewer: ✅ Validation complete, ready to show 3D model');
   }
 
   @override
@@ -170,7 +170,7 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
   }
 
   Widget _build3DView() {
-    print('🏠 3D: Loading RoomPlan USDZ model viewer');
+    debugPrint('🏠 3D: Loading RoomPlan USDZ model viewer');
     
     return Container(
       height: 500,

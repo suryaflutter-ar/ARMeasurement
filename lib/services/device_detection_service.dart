@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/device_capabilities.dart';
 import '../config/feature_flags.dart';
@@ -17,29 +18,29 @@ class DeviceDetectionService {
         return _getDefaultCapabilities();
       }
     } catch (e) {
-      print('Error detecting device capabilities: $e');
+      debugPrint('Error detecting device capabilities: $e');
       return _getDefaultCapabilities();
     }
   }
 
   static Future<DeviceCapabilities> _getIOSCapabilities() async {
     try {
-      print('🔌 Attempting to call native iOS capabilities...');
+      debugPrint('🔌 Attempting to call native iOS capabilities...');
       final Map<dynamic, dynamic>? result = 
           await _channel.invokeMethod('getIOSCapabilities');
       
       if (result != null) {
-        print('✅ Native iOS capabilities received: $result');
+        debugPrint('✅ Native iOS capabilities received: $result');
         return DeviceCapabilities.fromJson(Map<String, dynamic>.from(result));
       } else {
-        print('⚠️ Native iOS capabilities returned null');
+        debugPrint('⚠️ Native iOS capabilities returned null');
       }
     } catch (e) {
-      print('❌ Native plugin not available, using fallback detection: $e');
+      debugPrint('❌ Native plugin not available, using fallback detection: $e');
     }
 
     // Fallback detection for iOS using device info
-    print('🔄 Using fallback iOS capabilities detection...');
+    debugPrint('🔄 Using fallback iOS capabilities detection...');
     return _getFallbackIOSCapabilities();
   }
   
@@ -60,20 +61,20 @@ class DeviceDetectionService {
                        await RoomPlanService.isAvailable();
     
     // Debug logging
-    print('🔍 Universal Device Detection Results:');
-    print('  📱 Device Model: $deviceModel');
-    print('  🖥️ Platform: ${Platform.isIOS ? 'iOS' : 'Android'}');
-    print('  📡 LiDAR Scanner: $hasLiDAR (${_isLiDARDevice(deviceModel) ? "DETECTED" : "NOT DETECTED"})');
-    print('  📷 Depth Camera: $hasDepthCamera (${_hasDepthCamera(deviceModel) ? "DETECTED" : "NOT DETECTED"})');
-    print('  🥽 AR Support: ${hasARKit || hasARCore} (${hasARKit ? "ARKit" : "ARCore"})');
-    print('  🏠 RoomPlan Support: $hasRoomPlan');
-    print('  ⭐ Recommended Mode: ${_getUniversalRecommendedMode(hasLiDAR, hasDepthCamera, hasARKit, hasARCore, hasRoomPlan)}');
+    debugPrint('🔍 Universal Device Detection Results:');
+    debugPrint('  📱 Device Model: $deviceModel');
+    debugPrint('  🖥️ Platform: ${Platform.isIOS ? 'iOS' : 'Android'}');
+    debugPrint('  📡 LiDAR Scanner: $hasLiDAR (${_isLiDARDevice(deviceModel) ? "DETECTED" : "NOT DETECTED"})');
+    debugPrint('  📷 Depth Camera: $hasDepthCamera (${_hasDepthCamera(deviceModel) ? "DETECTED" : "NOT DETECTED"})');
+    debugPrint('  🥽 AR Support: ${hasARKit || hasARCore} (${hasARKit ? "ARKit" : "ARCore"})');
+    debugPrint('  🏠 RoomPlan Support: $hasRoomPlan');
+    debugPrint('  ⭐ Recommended Mode: ${_getUniversalRecommendedMode(hasLiDAR, hasDepthCamera, hasARKit, hasARCore, hasRoomPlan)}');
     
     // Additional debug info for iPad Pro
     if (deviceModel.contains('iPad Pro')) {
-      print('🍎 iPad Pro detected - checking LiDAR support...');
-      print('  - Model: $deviceModel');
-      print('  - LiDAR check result: ${_isLiDARDevice(deviceModel)}');
+      debugPrint('🍎 iPad Pro detected - checking LiDAR support...');
+      debugPrint('  - Model: $deviceModel');
+      debugPrint('  - LiDAR check result: ${_isLiDARDevice(deviceModel)}');
     }
     
     return DeviceCapabilities(
@@ -97,7 +98,7 @@ class DeviceDetectionService {
         return DeviceCapabilities.fromJson(Map<String, dynamic>.from(result));
       }
     } catch (e) {
-      print('Error getting Android capabilities: $e');
+      debugPrint('Error getting Android capabilities: $e');
     }
 
     // Fallback detection for Android
@@ -150,21 +151,21 @@ class DeviceDetectionService {
     try {
       final realModel = await _getDeviceModel();
       if (realModel != 'Unknown' && realModel.isNotEmpty) {
-        print('📱 Detected real device model: $realModel');
+        debugPrint('📱 Detected real device model: $realModel');
         return realModel;
       }
     } catch (e) {
-      print('⚠️ Could not get real device model: $e');
+      debugPrint('⚠️ Could not get real device model: $e');
     }
     
     // Fallback to generic device names
     if (Platform.isIOS) {
       // Return generic iOS device for universal compatibility
-      print('📱 Using fallback iOS device model');
+      debugPrint('📱 Using fallback iOS device model');
       return 'iOS Device (Universal)';
     } else if (Platform.isAndroid) {
       // Return generic Android device for universal compatibility
-      print('📱 Using fallback Android device model');
+      debugPrint('📱 Using fallback Android device model');
       return 'Android Device (Universal)';
     }
     return 'Mobile Device (Universal)';

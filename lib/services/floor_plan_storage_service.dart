@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/floor_plan.dart';
@@ -128,15 +129,15 @@ class FloorPlanStorageService {
   /// Save a floor plan to local storage
   static Future<bool> saveFloorPlan(FloorPlan floorPlan, {String? jsonFilePath, String? usdzFilePath}) async {
     try {
-      print('💾 FloorPlanStorage: ===== SAVING FLOOR PLAN =====');
-      print('💾 FloorPlanStorage: Floor Plan ID: ${floorPlan.id}');
-      print('💾 FloorPlanStorage: Floor Plan Name: ${floorPlan.name}');
-      print('💾 FloorPlanStorage: JSON File Path: $jsonFilePath');
-      print('💾 FloorPlanStorage: USDZ File Path: $usdzFilePath');
-      print('💾 FloorPlanStorage: JSON Path is null: ${jsonFilePath == null}');
-      print('💾 FloorPlanStorage: JSON Path is empty: ${jsonFilePath?.isEmpty ?? true}');
-      print('💾 FloorPlanStorage: USDZ Path is null: ${usdzFilePath == null}');
-      print('💾 FloorPlanStorage: USDZ Path is empty: ${usdzFilePath?.isEmpty ?? true}');
+      debugPrint('💾 FloorPlanStorage: ===== SAVING FLOOR PLAN =====');
+      debugPrint('💾 FloorPlanStorage: Floor Plan ID: ${floorPlan.id}');
+      debugPrint('💾 FloorPlanStorage: Floor Plan Name: ${floorPlan.name}');
+      debugPrint('💾 FloorPlanStorage: JSON File Path: $jsonFilePath');
+      debugPrint('💾 FloorPlanStorage: USDZ File Path: $usdzFilePath');
+      debugPrint('💾 FloorPlanStorage: JSON Path is null: ${jsonFilePath == null}');
+      debugPrint('💾 FloorPlanStorage: JSON Path is empty: ${jsonFilePath?.isEmpty ?? true}');
+      debugPrint('💾 FloorPlanStorage: USDZ Path is null: ${usdzFilePath == null}');
+      debugPrint('💾 FloorPlanStorage: USDZ Path is empty: ${usdzFilePath?.isEmpty ?? true}');
       
       // Get the application documents directory
       // Persist assets into app sandbox structure to ensure stability across launches
@@ -150,12 +151,12 @@ class FloorPlanStorageService {
       final finalUsdzPath = persistedPaths.usdzPath;
 
       if (finalJsonPath == null || finalJsonPath.isEmpty) {
-        print('💾 FloorPlanStorage: ❌ Unable to persist JSON file - cannot save floor plan');
+        debugPrint('💾 FloorPlanStorage: ❌ Unable to persist JSON file - cannot save floor plan');
         return false;
       }
 
-      print('💾 FloorPlanStorage: Stored JSON at: $finalJsonPath');
-      print('💾 FloorPlanStorage: Stored USDZ at: $finalUsdzPath');
+      debugPrint('💾 FloorPlanStorage: Stored JSON at: $finalJsonPath');
+      debugPrint('💾 FloorPlanStorage: Stored USDZ at: $finalUsdzPath');
 
       await _addToRecentPlans(
         floorPlan.id, 
@@ -166,10 +167,10 @@ class FloorPlanStorageService {
         floorPlan.source,
       );
       
-      print('💾 FloorPlanStorage: ===== END SAVING FLOOR PLAN =====');
+      debugPrint('💾 FloorPlanStorage: ===== END SAVING FLOOR PLAN =====');
       return true;
     } catch (e) {
-      print('💾 FloorPlanStorage: Error saving floor plan: $e');
+      debugPrint('💾 FloorPlanStorage: Error saving floor plan: $e');
       return false;
     }
   }
@@ -177,13 +178,13 @@ class FloorPlanStorageService {
   /// Load a floor plan from local storage
   static Future<FloorPlan?> loadFloorPlan(String floorPlanId) async {
     try {
-      print('💾 FloorPlanStorage: Loading floor plan: $floorPlanId');
+      debugPrint('💾 FloorPlanStorage: Loading floor plan: $floorPlanId');
       
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/floor_plans/$floorPlanId.json');
       
       if (!await file.exists()) {
-        print('💾 FloorPlanStorage: Floor plan file not found: ${file.path}');
+        debugPrint('💾 FloorPlanStorage: Floor plan file not found: ${file.path}');
         return null;
       }
       
@@ -191,10 +192,10 @@ class FloorPlanStorageService {
       final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
       final floorPlan = FloorPlan.fromJson(jsonData);
       
-      print('💾 FloorPlanStorage: Floor plan loaded successfully');
+      debugPrint('💾 FloorPlanStorage: Floor plan loaded successfully');
       return floorPlan;
     } catch (e) {
-      print('💾 FloorPlanStorage: Error loading floor plan: $e');
+      debugPrint('💾 FloorPlanStorage: Error loading floor plan: $e');
       return null;
     }
   }
@@ -202,38 +203,38 @@ class FloorPlanStorageService {
   /// Load a floor plan from iPad JSON file path (regenerates from original data)
   static Future<FloorPlan?> loadFloorPlanFromJsonPath(String jsonFilePath) async {
     try {
-      print('💾 FloorPlanStorage: ===== LOADING FROM IPAD JSON FILE PATH =====');
-      print('💾 FloorPlanStorage: Original JSON file path: $jsonFilePath');
+      debugPrint('💾 FloorPlanStorage: ===== LOADING FROM IPAD JSON FILE PATH =====');
+      debugPrint('💾 FloorPlanStorage: Original JSON file path: $jsonFilePath');
       
       final resolvedPath = await _resolveStoredPath(jsonFilePath) ?? jsonFilePath;
       
-      print('💾 FloorPlanStorage: Resolved JSON file path: $resolvedPath');
-      print('💾 FloorPlanStorage: File exists: ${await File(resolvedPath).exists()}');
+      debugPrint('💾 FloorPlanStorage: Resolved JSON file path: $resolvedPath');
+      debugPrint('💾 FloorPlanStorage: File exists: ${await File(resolvedPath).exists()}');
       
       final file = File(resolvedPath);
       if (!await file.exists()) {
-        print('💾 FloorPlanStorage: ❌ JSON file not found: $resolvedPath');
+        debugPrint('💾 FloorPlanStorage: ❌ JSON file not found: $resolvedPath');
         return null;
       }
       
-      print('💾 FloorPlanStorage: ✅ iPad file found, proceeding with processing...');
+      debugPrint('💾 FloorPlanStorage: ✅ iPad file found, proceeding with processing...');
       
       // Read the original RoomPlan JSON from iPad storage
       final jsonString = await file.readAsString();
       final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
       
-      print('💾 FloorPlanStorage: JSON file loaded, processing with current algorithms...');
-      print('💾 FloorPlanStorage: JSON data keys: ${jsonData.keys.toList()}');
+      debugPrint('💾 FloorPlanStorage: JSON file loaded, processing with current algorithms...');
+      debugPrint('💾 FloorPlanStorage: JSON data keys: ${jsonData.keys.toList()}');
       
       // Process the JSON with RoomPlanService to get proper room data
       // This will use the current (fixed) algorithms for door detection
       final measurements = RoomPlanService.extractMeasurementsFromJson(jsonData);
-      print('💾 FloorPlanStorage: Extracted ${measurements.length} measurement points from JSON');
+      debugPrint('💾 FloorPlanStorage: Extracted ${measurements.length} measurement points from JSON');
       
       // Count doors and windows
       final doorCount = measurements.where((m) => m.type == MeasurementType.door).length;
       final windowCount = measurements.where((m) => m.type == MeasurementType.window).length;
-      print('💾 FloorPlanStorage: Found $doorCount doors and $windowCount windows in JSON');
+      debugPrint('💾 FloorPlanStorage: Found $doorCount doors and $windowCount windows in JSON');
       
       // Create room from measurements using RoomReconstructionService
       final room = RoomReconstructionService.reconstructRoom(
@@ -241,7 +242,7 @@ class FloorPlanStorageService {
         'Regenerated Room',
         measurements,
       );
-      print('💾 FloorPlanStorage: Reconstructed room successfully');
+      debugPrint('💾 FloorPlanStorage: Reconstructed room successfully');
       
       // Create floor plan with processed data
       final floorPlan = FloorPlan(
@@ -260,13 +261,13 @@ class FloorPlanStorageService {
         },
       );
       
-      print('💾 FloorPlanStorage: ✅ Floor plan regenerated successfully from iPad JSON');
-      print('💾 FloorPlanStorage: Final: 1 room, ${floorPlan.doorCount} doors, ${floorPlan.windowCount} windows');
-      print('💾 FloorPlanStorage: ===== END IPAD JSON FILE PATH LOADING =====');
+      debugPrint('💾 FloorPlanStorage: ✅ Floor plan regenerated successfully from iPad JSON');
+      debugPrint('💾 FloorPlanStorage: Final: 1 room, ${floorPlan.doorCount} doors, ${floorPlan.windowCount} windows');
+      debugPrint('💾 FloorPlanStorage: ===== END IPAD JSON FILE PATH LOADING =====');
       return floorPlan;
     } catch (e) {
-      print('💾 FloorPlanStorage: ❌ Error loading floor plan from iPad JSON: $e');
-      print('💾 FloorPlanStorage: ===== END IPAD JSON FILE PATH LOADING (ERROR) =====');
+      debugPrint('💾 FloorPlanStorage: ❌ Error loading floor plan from iPad JSON: $e');
+      debugPrint('💾 FloorPlanStorage: ===== END IPAD JSON FILE PATH LOADING (ERROR) =====');
       return null;
     }
   }
@@ -289,16 +290,35 @@ class FloorPlanStorageService {
       // Sort by date (newest first)
       recentPlans.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       
-      print('💾 FloorPlanStorage: Found ${recentPlans.length} recent floor plans');
+      debugPrint('💾 FloorPlanStorage: Found ${recentPlans.length} recent floor plans');
       for (int i = 0; i < recentPlans.length; i++) {
         final plan = recentPlans[i];
-        print('💾 FloorPlanStorage: Plan $i - ID: ${plan.id}, Name: ${plan.name}, JSON Path: "${plan.jsonFilePath}", Source: ${plan.source}');
+        debugPrint('💾 FloorPlanStorage: Plan $i - ID: ${plan.id}, Name: ${plan.name}, JSON Path: "${plan.jsonFilePath}", Source: ${plan.source}');
       }
       return recentPlans;
     } catch (e) {
-      print('💾 FloorPlanStorage: Error getting recent floor plans: $e');
+      debugPrint('💾 FloorPlanStorage: Error getting recent floor plans: $e');
       return [];
     }
+  }
+
+  /// Add a recent plan to the list (public method for adding scans without full floor plan)
+  static Future<void> addRecentPlan({
+    required String id,
+    required String name,
+    required DateTime createdAt,
+    String jsonFilePath = '',
+    String usdzFilePath = '',
+    FloorPlanSource source = FloorPlanSource.manual,
+  }) async {
+    await _addToRecentPlans(
+      id,
+      name,
+      createdAt,
+      jsonFilePath,
+      usdzFilePath,
+      source,
+    );
   }
 
   /// Add a floor plan to recent plans list
@@ -349,16 +369,16 @@ class FloorPlanStorageService {
       );
       await prefs.setString(_recentPlansKey, updatedJson);
       
-      print('💾 FloorPlanStorage: Added to recent plans: $name');
+      debugPrint('💾 FloorPlanStorage: Added to recent plans: $name');
     } catch (e) {
-      print('💾 FloorPlanStorage: Error adding to recent plans: $e');
+      debugPrint('💾 FloorPlanStorage: Error adding to recent plans: $e');
     }
   }
 
   /// Delete a floor plan from storage
   static Future<bool> deleteFloorPlan(String floorPlanId) async {
     try {
-      print('💾 FloorPlanStorage: Deleting floor plan: $floorPlanId');
+      debugPrint('💾 FloorPlanStorage: Deleting floor plan: $floorPlanId');
       
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/floor_plans/$floorPlanId.json');
@@ -385,10 +405,10 @@ class FloorPlanStorageService {
         await prefs.setString(_recentPlansKey, updatedJson);
       }
       
-      print('💾 FloorPlanStorage: Floor plan deleted successfully');
+      debugPrint('💾 FloorPlanStorage: Floor plan deleted successfully');
       return true;
     } catch (e) {
-      print('💾 FloorPlanStorage: Error deleting floor plan: $e');
+      debugPrint('💾 FloorPlanStorage: Error deleting floor plan: $e');
       return false;
     }
   }
@@ -396,10 +416,10 @@ class FloorPlanStorageService {
   /// Update existing floor plan record with JSON and USDZ file paths
   static Future<bool> updateFloorPlanPaths(String floorPlanId, String jsonFilePath, {String? usdzFilePath}) async {
     try {
-      print('💾 FloorPlanStorage: ===== UPDATING FLOOR PLAN JSON PATH =====');
-      print('💾 FloorPlanStorage: Floor Plan ID: $floorPlanId');
-      print('💾 FloorPlanStorage: New JSON Path: $jsonFilePath');
-      print('💾 FloorPlanStorage: New USDZ Path: $usdzFilePath');
+      debugPrint('💾 FloorPlanStorage: ===== UPDATING FLOOR PLAN JSON PATH =====');
+      debugPrint('💾 FloorPlanStorage: Floor Plan ID: $floorPlanId');
+      debugPrint('💾 FloorPlanStorage: New JSON Path: $jsonFilePath');
+      debugPrint('💾 FloorPlanStorage: New USDZ Path: $usdzFilePath');
       
       final persisted = await _persistPlanAssets(
         planId: floorPlanId,
@@ -408,7 +428,7 @@ class FloorPlanStorageService {
       );
 
       if (persisted.jsonPath == null || persisted.jsonPath!.isEmpty) {
-        print('💾 FloorPlanStorage: ❌ Unable to persist JSON file for plan $floorPlanId');
+        debugPrint('💾 FloorPlanStorage: ❌ Unable to persist JSON file for plan $floorPlanId');
         return false;
       }
 
@@ -416,7 +436,7 @@ class FloorPlanStorageService {
       final recentPlansJson = prefs.getString(_recentPlansKey);
       
       if (recentPlansJson == null) {
-        print('💾 FloorPlanStorage: ❌ No recent plans found to update');
+        debugPrint('💾 FloorPlanStorage: ❌ No recent plans found to update');
         return false;
       }
       
@@ -439,13 +459,13 @@ class FloorPlanStorageService {
             source: recentPlans[i].source,
           );
           found = true;
-          print('💾 FloorPlanStorage: ✅ Updated floor plan ${i + 1} with JSON path');
+          debugPrint('💾 FloorPlanStorage: ✅ Updated floor plan ${i + 1} with JSON path');
           break;
         }
       }
       
       if (!found) {
-        print('💾 FloorPlanStorage: ❌ Floor plan not found: $floorPlanId');
+        debugPrint('💾 FloorPlanStorage: ❌ Floor plan not found: $floorPlanId');
         return false;
       }
       
@@ -455,11 +475,11 @@ class FloorPlanStorageService {
       );
       await prefs.setString(_recentPlansKey, updatedJson);
       
-      print('💾 FloorPlanStorage: ✅ Floor plan JSON path updated successfully');
-      print('💾 FloorPlanStorage: ===== END UPDATING FLOOR PLAN JSON PATH =====');
+      debugPrint('💾 FloorPlanStorage: ✅ Floor plan JSON path updated successfully');
+      debugPrint('💾 FloorPlanStorage: ===== END UPDATING FLOOR PLAN JSON PATH =====');
       return true;
     } catch (e) {
-      print('💾 FloorPlanStorage: ❌ Error updating floor plan JSON path: $e');
+      debugPrint('💾 FloorPlanStorage: ❌ Error updating floor plan JSON path: $e');
       return false;
     }
   }
@@ -467,9 +487,9 @@ class FloorPlanStorageService {
   /// Add USDZ path to existing scan manually
   static Future<bool> addUsdzPathToExistingScan(String floorPlanId, String usdzFilePath) async {
     try {
-      print('💾 FloorPlanStorage: ===== ADDING USDZ PATH TO EXISTING SCAN =====');
-      print('💾 FloorPlanStorage: Floor Plan ID: $floorPlanId');
-      print('💾 FloorPlanStorage: USDZ Path: $usdzFilePath');
+      debugPrint('💾 FloorPlanStorage: ===== ADDING USDZ PATH TO EXISTING SCAN =====');
+      debugPrint('💾 FloorPlanStorage: Floor Plan ID: $floorPlanId');
+      debugPrint('💾 FloorPlanStorage: USDZ Path: $usdzFilePath');
 
       final persistedUsdz = await _persistPlanAssets(
         planId: floorPlanId,
@@ -477,7 +497,7 @@ class FloorPlanStorageService {
       );
 
       if (persistedUsdz.usdzPath == null || persistedUsdz.usdzPath!.isEmpty) {
-        print('💾 FloorPlanStorage: ❌ Unable to persist USDZ file for plan $floorPlanId');
+        debugPrint('💾 FloorPlanStorage: ❌ Unable to persist USDZ file for plan $floorPlanId');
         return false;
       }
       
@@ -485,7 +505,7 @@ class FloorPlanStorageService {
       final recentPlansJson = prefs.getString(_recentPlansKey);
       
       if (recentPlansJson == null) {
-        print('💾 FloorPlanStorage: ❌ No recent plans found to update');
+        debugPrint('💾 FloorPlanStorage: ❌ No recent plans found to update');
         return false;
       }
       
@@ -508,13 +528,13 @@ class FloorPlanStorageService {
             source: recentPlans[i].source,
           );
           found = true;
-          print('💾 FloorPlanStorage: ✅ Updated floor plan ${i + 1} with USDZ path');
+          debugPrint('💾 FloorPlanStorage: ✅ Updated floor plan ${i + 1} with USDZ path');
           break;
         }
       }
       
       if (!found) {
-        print('💾 FloorPlanStorage: ❌ Floor plan not found: $floorPlanId');
+        debugPrint('💾 FloorPlanStorage: ❌ Floor plan not found: $floorPlanId');
         return false;
       }
       
@@ -524,11 +544,11 @@ class FloorPlanStorageService {
       );
       await prefs.setString(_recentPlansKey, updatedJson);
       
-      print('💾 FloorPlanStorage: ✅ Floor plan USDZ path updated successfully');
-      print('💾 FloorPlanStorage: ===== END ADDING USDZ PATH TO EXISTING SCAN =====');
+      debugPrint('💾 FloorPlanStorage: ✅ Floor plan USDZ path updated successfully');
+      debugPrint('💾 FloorPlanStorage: ===== END ADDING USDZ PATH TO EXISTING SCAN =====');
       return true;
     } catch (e) {
-      print('💾 FloorPlanStorage: ❌ Error adding USDZ path to existing scan: $e');
+      debugPrint('💾 FloorPlanStorage: ❌ Error adding USDZ path to existing scan: $e');
       return false;
     }
   }
@@ -536,7 +556,7 @@ class FloorPlanStorageService {
   /// Clear all floor plans
   static Future<bool> clearAllFloorPlans() async {
     try {
-      print('💾 FloorPlanStorage: Clearing all floor plans');
+      debugPrint('💾 FloorPlanStorage: Clearing all floor plans');
       
       final directory = await getApplicationDocumentsDirectory();
       final floorPlansDir = Directory('${directory.path}/floor_plans');
@@ -548,10 +568,10 @@ class FloorPlanStorageService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_recentPlansKey);
       
-      print('💾 FloorPlanStorage: All floor plans cleared');
+      debugPrint('💾 FloorPlanStorage: All floor plans cleared');
       return true;
     } catch (e) {
-      print('💾 FloorPlanStorage: Error clearing floor plans: $e');
+      debugPrint('💾 FloorPlanStorage: Error clearing floor plans: $e');
       return false;
     }
   }

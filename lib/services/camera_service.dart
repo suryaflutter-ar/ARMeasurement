@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image/image.dart' as img;
@@ -17,39 +17,39 @@ class CameraService {
 
   Future<bool> initialize() async {
     try {
-      print('🎥 CameraService: Starting initialization...');
+      debugPrint('🎥 CameraService: Starting initialization...');
       
       // Get available cameras first (permission should already be granted)
       _cameras = await availableCameras();
-      print('🎥 CameraService: Found ${_cameras.length} cameras');
+      debugPrint('🎥 CameraService: Found ${_cameras.length} cameras');
       
       if (_cameras.isEmpty) {
-        print('🎥 CameraService: No cameras available');
+        debugPrint('🎥 CameraService: No cameras available');
         throw Exception('No cameras available');
       }
 
       // Initialize with back camera (usually index 0)
-      print('🎥 CameraService: Initializing camera $_currentCameraIndex...');
+      debugPrint('🎥 CameraService: Initializing camera $_currentCameraIndex...');
       await _initializeCamera(_currentCameraIndex);
-      print('🎥 CameraService: Camera initialized successfully');
+      debugPrint('🎥 CameraService: Camera initialized successfully');
       return true;
     } catch (e) {
-      print('🎥 CameraService: Initialization error: $e');
+      debugPrint('🎥 CameraService: Initialization error: $e');
       return false;
     }
   }
 
   Future<void> _initializeCamera(int cameraIndex) async {
     if (cameraIndex >= _cameras.length) {
-      print('🎥 CameraService: Invalid camera index $cameraIndex');
+      debugPrint('🎥 CameraService: Invalid camera index $cameraIndex');
       return;
     }
 
-    print('🎥 CameraService: Disposing old controller...');
+    debugPrint('🎥 CameraService: Disposing old controller...');
     _controller?.dispose();
     _isInitialized = false;
 
-    print('🎥 CameraService: Creating new controller for camera: ${_cameras[cameraIndex].name}');
+    debugPrint('🎥 CameraService: Creating new controller for camera: ${_cameras[cameraIndex].name}');
     _controller = CameraController(
       _cameras[cameraIndex],
       ResolutionPreset.high,
@@ -57,15 +57,15 @@ class CameraService {
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
 
-    print('🎥 CameraService: Initializing controller...');
+    debugPrint('🎥 CameraService: Initializing controller...');
     await _controller!.initialize();
     
     if (_controller!.value.isInitialized) {
       _isInitialized = true;
       _currentCameraIndex = cameraIndex;
-      print('🎥 CameraService: Controller initialized successfully');
+      debugPrint('🎥 CameraService: Controller initialized successfully');
     } else {
-      print('🎥 CameraService: Controller initialization failed');
+      debugPrint('🎥 CameraService: Controller initialization failed');
       throw Exception('Camera controller initialization failed');
     }
   }
@@ -86,7 +86,7 @@ class CameraService {
       final XFile photo = await _controller!.takePicture();
       return photo.path;
     } catch (e) {
-      print('Photo capture error: $e');
+      debugPrint('Photo capture error: $e');
       return null;
     }
   }
@@ -134,7 +134,7 @@ class CameraService {
       
       return enhancedPath;
     } catch (e) {
-      print('Image processing error: $e');
+      debugPrint('Image processing error: $e');
       return photoPath; // Return original if processing fails
     }
   }

@@ -229,7 +229,7 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
   void _addDebugLog(String message) {
     final timestamp = DateTime.now().toString().substring(11, 19);
     final logMessage = '[$timestamp] $message';
-    print(logMessage);
+    debugPrint(logMessage);
     
     setState(() {
       _debugLogs.add(logMessage);
@@ -270,46 +270,14 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
     );
   }
 
-  Widget _buildStatusCard() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          if (_isScanning) ...[
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              _statusMessage,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // Removed unused _buildStatusCard method
 
   Widget _buildTopControls() {
     return Row(
       children: [
         // Debug toggle
         CircleAvatar(
-          backgroundColor: Colors.black.withOpacity(0.5),
+          backgroundColor: Colors.black.withValues(alpha: 0.5),
           child: IconButton(
             onPressed: () => setState(() => _showDebugConsole = !_showDebugConsole),
             icon: Icon(
@@ -322,44 +290,7 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
     );
   }
 
-  Widget _buildBottomControls() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        // Left: Back button
-        _buildCircleButton(
-          icon: Icons.arrow_back,
-          onPressed: () => Navigator.pop(context),
-          backgroundColor: Colors.grey.withOpacity(0.7),
-          iconColor: Colors.white,
-          size: 55,
-          isIcon: true,
-        ),
-        
-        // Center: Start/Stop button
-        _buildCircleButton(
-          icon: _isScanning ? Icons.stop : Icons.play_arrow,
-          onPressed: _isScanning ? _stopScanning : _startScanning,
-          backgroundColor: _isScanning ? Colors.red : Colors.green,
-          iconColor: Colors.white,
-          size: 80,
-          centerSize: 50,
-          isIcon: false,
-          isScanning: _isScanning,
-        ),
-        
-        // Right: Generate floor plan button
-        _buildCircleButton(
-          icon: Icons.house_siding,
-          onPressed: _generateFloorPlan,
-          backgroundColor: Colors.blue,
-          iconColor: Colors.white,
-          size: 55,
-          isIcon: true,
-        ),
-      ],
-    );
-  }
+  // Removed unused _buildBottomControls method
 
   Widget _buildCircleButton({
     required IconData icon,
@@ -414,7 +345,7 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
     return Container(
       height: 150,
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.8),
+        color: Colors.black.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(

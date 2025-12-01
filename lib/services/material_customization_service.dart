@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Service for customizing materials (colors/textures) in 3D USDZ models
@@ -17,7 +18,7 @@ class MaterialCustomizationService {
       });
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error applying wall color: $e');
+      debugPrint('❌ MaterialCustomizationService: Error applying wall color: $e');
       return false;
     }
   }
@@ -26,15 +27,15 @@ class MaterialCustomizationService {
   /// [textureName] - Name of the texture asset (without path/extension)
   static Future<bool> applyWallTexture(String textureName) async {
     try {
-      print('🎨 MaterialCustomizationService: Calling applyWallTexture with textureName: "$textureName"');
-      print('🎨 MaterialCustomizationService: Texture name being passed: "$textureName"');
+      debugPrint('🎨 MaterialCustomizationService: Calling applyWallTexture with textureName: "$textureName"');
+      debugPrint('🎨 MaterialCustomizationService: Texture name being passed: "$textureName"');
       final result = await _channel.invokeMethod('applyWallTexture', {
         'textureName': textureName,
       });
-      print('✅ MaterialCustomizationService: applyWallTexture result: $result');
+      debugPrint('✅ MaterialCustomizationService: applyWallTexture result: $result');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error applying wall texture: $e');
+      debugPrint('❌ MaterialCustomizationService: Error applying wall texture: $e');
       return false;
     }
   }
@@ -51,7 +52,7 @@ class MaterialCustomizationService {
       });
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error applying floor color: $e');
+      debugPrint('❌ MaterialCustomizationService: Error applying floor color: $e');
       return false;
     }
   }
@@ -60,15 +61,15 @@ class MaterialCustomizationService {
   /// [textureName] - Name of the texture asset (without path/extension)
   static Future<bool> applyFloorTexture(String textureName) async {
     try {
-      print('🎨 MaterialCustomizationService: Calling applyFloorTexture with textureName: "$textureName"');
-      print('🎨 MaterialCustomizationService: Texture name being passed: "$textureName"');
+      debugPrint('🎨 MaterialCustomizationService: Calling applyFloorTexture with textureName: "$textureName"');
+      debugPrint('🎨 MaterialCustomizationService: Texture name being passed: "$textureName"');
       final result = await _channel.invokeMethod('applyFloorTexture', {
         'textureName': textureName,
       });
-      print('✅ MaterialCustomizationService: applyFloorTexture result: $result');
+      debugPrint('✅ MaterialCustomizationService: applyFloorTexture result: $result');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error applying floor texture: $e');
+      debugPrint('❌ MaterialCustomizationService: Error applying floor texture: $e');
       return false;
     }
   }
@@ -79,7 +80,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('resetMaterials');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error resetting materials: $e');
+      debugPrint('❌ MaterialCustomizationService: Error resetting materials: $e');
       return false;
     }
   }
@@ -90,7 +91,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('resetWallMaterials');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error resetting wall materials: $e');
+      debugPrint('❌ MaterialCustomizationService: Error resetting wall materials: $e');
       return false;
     }
   }
@@ -101,7 +102,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('resetFloorMaterials');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error resetting floor materials: $e');
+      debugPrint('❌ MaterialCustomizationService: Error resetting floor materials: $e');
       return false;
     }
   }
@@ -112,7 +113,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('hideFurniture');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error hiding furniture: $e');
+      debugPrint('❌ MaterialCustomizationService: Error hiding furniture: $e');
       return false;
     }
   }
@@ -120,28 +121,28 @@ class MaterialCustomizationService {
   /// Debug texture loading to see what's happening on iOS side
   static Future<Map<String, dynamic>?> debugTextureLoading(String textureName) async {
     try {
-      print('🔍 MaterialCustomizationService: Calling debugTextureLoading with textureName: "$textureName"');
+      debugPrint('🔍 MaterialCustomizationService: Calling debugTextureLoading with textureName: "$textureName"');
       final result = await _channel.invokeMethod('debugTextureLoading', {
         'textureName': textureName,
       });
-      print('🔍 MaterialCustomizationService: Debug result: $result');
+      debugPrint('🔍 MaterialCustomizationService: Debug result: $result');
       return Map<String, dynamic>.from(result);
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error debugging texture loading: $e');
+      debugPrint('❌ MaterialCustomizationService: Error debugging texture loading: $e');
       return null;
     }
   }
 
   static Future<bool> testTextureVisibility(String testType) async {
     try {
-      print('🧪 MaterialCustomizationService: Calling testTextureVisibility with testType: "$testType"');
+      debugPrint('🧪 MaterialCustomizationService: Calling testTextureVisibility with testType: "$testType"');
       final result = await _channel.invokeMethod('testTextureVisibility', {
         'testType': testType,
       });
-      print('🧪 MaterialCustomizationService: Test result: $result');
+      debugPrint('🧪 MaterialCustomizationService: Test result: $result');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error testing texture visibility: $e');
+      debugPrint('❌ MaterialCustomizationService: Error testing texture visibility: $e');
       return false;
     }
   }
@@ -152,7 +153,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('showFurniture');
       return result == true;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error showing furniture: $e');
+      debugPrint('❌ MaterialCustomizationService: Error showing furniture: $e');
       return false;
     }
   }
@@ -164,7 +165,7 @@ class MaterialCustomizationService {
       final result = await _channel.invokeMethod('exportCustomizedModel');
       return result as String?;
     } catch (e) {
-      print('❌ MaterialCustomizationService: Error exporting model: $e');
+      debugPrint('❌ MaterialCustomizationService: Error exporting model: $e');
       return null;
     }
   }

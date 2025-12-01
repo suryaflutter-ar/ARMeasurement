@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:arkit_plugin/arkit_plugin.dart';
 import 'package:vector_math/vector_math_64.dart';
@@ -53,24 +54,24 @@ class ARService {
   }
 
   void onARKitViewCreated(ARKitController controller) {
-    print('🎯 ARKit view created - setting up controller');
+    debugPrint('🎯 ARKit view created - setting up controller');
     _controller = controller;
-    print('✅ Controller set, calling _setupARSession...');
+    debugPrint('✅ Controller set, calling _setupARSession...');
     _setupARSession();
   }
 
   void _setupARSession() {
-    print('🔧 Setting up AR session...');
-    print('   Controller: ${_controller != null ? 'OK' : 'NULL'}');
-    print('   Config: ${_config != null ? 'OK' : 'NULL'}');
+    debugPrint('🔧 Setting up AR session...');
+    debugPrint('   Controller: ${_controller != null ? 'OK' : 'NULL'}');
+    debugPrint('   Config: ${_config != null ? 'OK' : 'NULL'}');
     
     if (_controller == null || _config == null) {
-      print('❌ AR session setup failed - missing controller or config');
+      debugPrint('❌ AR session setup failed - missing controller or config');
       _statusStreamController.add('AR session setup failed - missing controller or config');
       return;
     }
 
-    print('✅ Setting up AR session callbacks...');
+    debugPrint('✅ Setting up AR session callbacks...');
     _controller!.onAddNodeForAnchor = _onAddNodeForAnchor;
     _controller!.onUpdateNodeForAnchor = _onUpdateNodeForAnchor;
     _controller!.onSessionWasInterrupted = _onSessionInterrupted;
@@ -78,33 +79,33 @@ class ARService {
 
     // Enable plane detection if configured
     if (_config!.enablePlaneDetection) {
-      print('✅ Enabling plane detection...');
+      debugPrint('✅ Enabling plane detection...');
       _enablePlaneDetection();
     } else {
-      print('⚠️ Plane detection disabled in config');
+      debugPrint('⚠️ Plane detection disabled in config');
     }
 
     // Initialize feature points visualization based on current state
     _updateFeaturePointsVisualization();
 
-    print('✅ AR session setup complete');
+    debugPrint('✅ AR session setup complete');
     _statusStreamController.add('AR session started - plane detection enabled');
   }
 
   ARKitNode? _onAddNodeForAnchor(ARKitAnchor anchor) {
-    print('🔍 ARKIT ANCHOR DETECTED: ${anchor.runtimeType} - ID: ${anchor.identifier}');
-    print('   Scanning state: $_isScanning');
+    debugPrint('🔍 ARKIT ANCHOR DETECTED: ${anchor.runtimeType} - ID: ${anchor.identifier}');
+    debugPrint('   Scanning state: $_isScanning');
     
     if (anchor is ARKitPlaneAnchor) {
-      print('📐 PLANE ANCHOR DETAILS:');
-      print('   - Center: (${anchor.center.x.toStringAsFixed(3)}, ${anchor.center.y.toStringAsFixed(3)}, ${anchor.center.z.toStringAsFixed(3)})');
-      print('   - Extent: (${anchor.extent.x.toStringAsFixed(3)}, ${anchor.extent.y.toStringAsFixed(3)}, ${anchor.extent.z.toStringAsFixed(3)})');
+      debugPrint('📐 PLANE ANCHOR DETAILS:');
+      debugPrint('   - Center: (${anchor.center.x.toStringAsFixed(3)}, ${anchor.center.y.toStringAsFixed(3)}, ${anchor.center.z.toStringAsFixed(3)})');
+      debugPrint('   - Extent: (${anchor.extent.x.toStringAsFixed(3)}, ${anchor.extent.y.toStringAsFixed(3)}, ${anchor.extent.z.toStringAsFixed(3)})');
       
       // Only process the plane if actively scanning
       if (_isScanning) {
         _handlePlaneDetection(anchor);
       } else {
-        print('   ⏸️ Skipping plane processing - not actively scanning');
+        debugPrint('   ⏸️ Skipping plane processing - not actively scanning');
       }
       
       // Always create visualization (for visual feedback)
@@ -131,7 +132,7 @@ class ARService {
 
   void _enablePlaneDetection() {
     // ARKit plane detection is handled automatically by ARKitSceneView
-    print('✅ Plane detection enabled - ARKit will automatically detect horizontal and vertical planes');
+    debugPrint('✅ Plane detection enabled - ARKit will automatically detect horizontal and vertical planes');
     _statusStreamController.add('Enhanced plane detection enabled - optimized for glass doors, windows, and challenging lighting');
   }
 
@@ -141,7 +142,7 @@ class ARService {
     if (_controller == null) return null;
 
     try {
-      print('🎨 Creating AR visualization for plane: ${anchor.identifier}');
+      debugPrint('🎨 Creating AR visualization for plane: ${anchor.identifier}');
       
       // Create a more visible sphere at the plane center
       final sphereNode = ARKitNode(
@@ -149,8 +150,8 @@ class ARService {
           radius: 0.1, // Increased from 0.05 to 0.1 (10cm radius)
           materials: [
             ARKitMaterial(
-              diffuse: ARKitMaterialProperty.color(material.Colors.blue.withOpacity(0.8)),
-              emission: ARKitMaterialProperty.color(material.Colors.cyan.withOpacity(0.9)),
+              diffuse: ARKitMaterialProperty.color(material.Colors.blue.withValues(alpha: 0.8)),
+              emission: ARKitMaterialProperty.color(material.Colors.cyan.withValues(alpha: 0.9)),
               transparency: 0.3, // Reduced transparency for better visibility
             ),
           ],
@@ -162,11 +163,11 @@ class ARService {
         ),
       );
 
-      print('✅ Created visible sphere at position: (${anchor.center.x.toStringAsFixed(2)}, ${anchor.center.y.toStringAsFixed(2)}, ${anchor.center.z.toStringAsFixed(2)})');
+      debugPrint('✅ Created visible sphere at position: (${anchor.center.x.toStringAsFixed(2)}, ${anchor.center.y.toStringAsFixed(2)}, ${anchor.center.z.toStringAsFixed(2)})');
       return sphereNode;
       
     } catch (e) {
-      print('⚠️ Error creating AR visualization: $e');
+      debugPrint('⚠️ Error creating AR visualization: $e');
       return null;
     }
   }
@@ -176,8 +177,8 @@ class ARService {
     if (_controller == null) return null;
 
     try {
-      print('🚪 Creating enhanced door visualization for: ${doorPoint.label}');
-      print('🚪 Door position: (${doorPoint.position.x.toStringAsFixed(2)}, ${doorPoint.position.y.toStringAsFixed(2)}, ${doorPoint.position.z.toStringAsFixed(2)})');
+      debugPrint('🚪 Creating enhanced door visualization for: ${doorPoint.label}');
+      debugPrint('🚪 Door position: (${doorPoint.position.x.toStringAsFixed(2)}, ${doorPoint.position.y.toStringAsFixed(2)}, ${doorPoint.position.z.toStringAsFixed(2)})');
       
       // Extract door dimensions and orientation from metadata
       final dimensions = doorPoint.dimensions;
@@ -189,8 +190,8 @@ class ARService {
       final height = dimensions?['height'] ?? 2.1; // 2.1m standard door height
       final depth = dimensions?['depth'] ?? 0.05; // 5cm door thickness
       
-      print('🚪 Door dimensions: ${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m × ${depth.toStringAsFixed(2)}m');
-      print('🚪 Door state: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
+      debugPrint('🚪 Door dimensions: ${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m × ${depth.toStringAsFixed(2)}m');
+      debugPrint('🚪 Door state: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
       
       // Create door frame visualization
       final doorFrame = ARKitNode(
@@ -202,13 +203,13 @@ class ARService {
             ARKitMaterial(
               diffuse: ARKitMaterialProperty.color(
                 isOpen == true 
-                  ? material.Colors.green.withOpacity(0.6) // Green for open doors
-                  : material.Colors.red.withOpacity(0.6),   // Red for closed doors
+                  ? material.Colors.green.withValues(alpha: 0.6) // Green for open doors
+                  : material.Colors.red.withValues(alpha: 0.6),   // Red for closed doors
               ),
               emission: ARKitMaterialProperty.color(
                 isOpen == true 
-                  ? material.Colors.lightGreen.withOpacity(0.3)
-                  : material.Colors.redAccent.withOpacity(0.3),
+                  ? material.Colors.lightGreen.withValues(alpha: 0.3)
+                  : material.Colors.redAccent.withValues(alpha: 0.3),
               ),
               transparency: 0.4,
             ),
@@ -222,7 +223,7 @@ class ARService {
       if (orientation != null) {
         final angleDegrees = orientation['angleDegrees'] as double?;
         if (angleDegrees != null) {
-          print('🚪 Door orientation: ${angleDegrees.toStringAsFixed(1)}°');
+          debugPrint('🚪 Door orientation: ${angleDegrees.toStringAsFixed(1)}°');
           
           // Create orientation arrow
           final arrowNode = ARKitNode(
@@ -232,8 +233,8 @@ class ARService {
               height: 0.2,
               materials: [
                 ARKitMaterial(
-                  diffuse: ARKitMaterialProperty.color(material.Colors.yellow.withOpacity(0.8)),
-                  emission: ARKitMaterialProperty.color(material.Colors.yellow.withOpacity(0.5)),
+                  diffuse: ARKitMaterialProperty.color(material.Colors.yellow.withValues(alpha: 0.8)),
+                  emission: ARKitMaterialProperty.color(material.Colors.yellow.withValues(alpha: 0.5)),
                 ),
               ],
             ),
@@ -249,45 +250,45 @@ class ARService {
           final rotationY = angleDegrees * (3.14159 / 180); // Convert to radians
           arrowNode.eulerAngles = Vector3(0, rotationY, 0);
           
-          print('🚪 Added orientation arrow at ${angleDegrees.toStringAsFixed(1)}°');
+          debugPrint('🚪 Added orientation arrow at ${angleDegrees.toStringAsFixed(1)}°');
         }
       }
       
-      print('✅ Created enhanced door visualization: ${doorPoint.label}');
+      debugPrint('✅ Created enhanced door visualization: ${doorPoint.label}');
       return doorFrame;
       
     } catch (e) {
-      print('⚠️ Error creating door visualization: $e');
+      debugPrint('⚠️ Error creating door visualization: $e');
       return null;
     }
   }
 
   void _handlePlaneDetection(ARKitPlaneAnchor anchor) {
     try {
-      print('🔍 ARKIT RAW PLANE DATA:');
-      print('   - Anchor ID: ${anchor.identifier}');
-      print('   - Anchor Type: ${anchor.runtimeType}');
-      print('   - Anchor Transform: ${anchor.transform}');
-      print('   - Anchor Extent: ${anchor.extent}');
-      print('   - Anchor Center: ${anchor.center}');
-      print('   - Anchor toString: ${anchor.toString()}');
-      print('   ---');
+      debugPrint('🔍 ARKIT RAW PLANE DATA:');
+      debugPrint('   - Anchor ID: ${anchor.identifier}');
+      debugPrint('   - Anchor Type: ${anchor.runtimeType}');
+      debugPrint('   - Anchor Transform: ${anchor.transform}');
+      debugPrint('   - Anchor Extent: ${anchor.extent}');
+      debugPrint('   - Anchor Center: ${anchor.center}');
+      debugPrint('   - Anchor toString: ${anchor.toString()}');
+      debugPrint('   ---');
       
-      print('🎯 ARKit detected plane: ${anchor.identifier}');
-      print('   Center: (${anchor.center.x}, ${anchor.center.y}, ${anchor.center.z})');
-      print('   Extent: (${anchor.extent.x}, ${anchor.extent.y}, ${anchor.extent.z})');
-      print('   Scanning active: $_isScanning');
+      debugPrint('🎯 ARKit detected plane: ${anchor.identifier}');
+      debugPrint('   Center: (${anchor.center.x}, ${anchor.center.y}, ${anchor.center.z})');
+      debugPrint('   Extent: (${anchor.extent.x}, ${anchor.extent.y}, ${anchor.extent.z})');
+      debugPrint('   Scanning active: $_isScanning');
       
       // Enhanced error handling for challenging surfaces
       if (_isChallengingSurface(anchor)) {
         _statusStreamController.add(
           'Detecting challenging surface (glass/mirror) - move slowly for better accuracy'
         );
-        print('   🔍 Challenging surface detected - providing enhanced guidance');
+        debugPrint('   🔍 Challenging surface detected - providing enhanced guidance');
       }
       
       // Always process planes - no scanning check
-      print('   ✅ Processing plane immediately - scanning check disabled');
+      debugPrint('   ✅ Processing plane immediately - scanning check disabled');
       
       // Track plane detection for accuracy improvements
       _trackPlaneDetection(anchor);
@@ -307,16 +308,16 @@ class ARService {
       final detectedPoints = _analyzePlaneForFeatures(anchor);
       
       for (final point in detectedPoints) {
-        print('   ✅ Created measurement point: ${point.type} at ${point.position}');
+        debugPrint('   ✅ Created measurement point: ${point.type} at ${point.position}');
         _addMeasurementPoint(point);
       }
       
       // Debug: Check if accuracy requirements would have blocked this
       if (!_isPlaneReadyForMeasurement(anchor.identifier)) {
-        print('   ⚠️ Would have been blocked by accuracy requirements');
+        debugPrint('   ⚠️ Would have been blocked by accuracy requirements');
       }
     } catch (e) {
-      print('❌ Error in plane detection: $e');
+      debugPrint('❌ Error in plane detection: $e');
       _logDetectionError(e, anchor);
       _suggestRecoveryActions(e, anchor);
     }
@@ -334,9 +335,9 @@ class ARService {
     final isVerySmooth = aspectRatio > 3.0 || aspectRatio < 0.33; // Very rectangular
     
     if (isLargeSurface || isVerySmooth) {
-      print('   🔍 Challenging surface characteristics detected:');
-      print('      Large surface: $isLargeSurface (${extent.x.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m)');
-      print('      Smooth surface: $isVerySmooth (aspect ratio: ${aspectRatio.toStringAsFixed(2)})');
+      debugPrint('   🔍 Challenging surface characteristics detected:');
+      debugPrint('      Large surface: $isLargeSurface (${extent.x.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m)');
+      debugPrint('      Smooth surface: $isVerySmooth (aspect ratio: ${aspectRatio.toStringAsFixed(2)})');
     }
     
     return isLargeSurface || isVerySmooth;
@@ -344,15 +345,15 @@ class ARService {
   
   void _logDetectionError(dynamic error, ARKitPlaneAnchor anchor) {
     final errorMsg = error.toString();
-    print('   ❌ Detection error for plane ${anchor.identifier}: $errorMsg');
+    debugPrint('   ❌ Detection error for plane ${anchor.identifier}: $errorMsg');
     
     // Log specific error types for better debugging
     if (errorMsg.toLowerCase().contains('transform')) {
-      print('   🔧 Transform error - plane positioning issue');
+      debugPrint('   🔧 Transform error - plane positioning issue');
     } else if (errorMsg.toLowerCase().contains('extent')) {
-      print('   📏 Extent error - plane size calculation issue');
+      debugPrint('   📏 Extent error - plane size calculation issue');
     } else if (errorMsg.toLowerCase().contains('material')) {
-      print('   🎨 Material error - visualization creation issue');
+      debugPrint('   🎨 Material error - visualization creation issue');
     }
   }
   
@@ -392,7 +393,7 @@ class ARService {
       _planeFirstDetected[planeId] = currentTime;
       _planePositionHistory[planeId] = [];
       _planeDetectionCount[planeId] = 0;
-      print('   📍 Started tracking plane: $planeId');
+      debugPrint('   📍 Started tracking plane: $planeId');
     }
     
     // Update detection count
@@ -424,7 +425,7 @@ class ARService {
     final hasMinScanTime = scanDuration >= _minScanTimePerPlane;
     final hasMinDetections = detectionCount >= _minDetectionCount;
     
-    print('   📊 Plane $planeId: ${scanDuration}ms scanned, $detectionCount detections');
+    debugPrint('   📊 Plane $planeId: ${scanDuration}ms scanned, $detectionCount detections');
     
     return hasMinScanTime && hasMinDetections;
   }
@@ -475,18 +476,18 @@ class ARService {
     // Get plane extent (size)
     final extent = Vector3(anchor.extent.x, anchor.extent.y, anchor.extent.z);
     
-    print('   🔍 Analyzing plane: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m');
+    debugPrint('   🔍 Analyzing plane: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m');
     
     // Enhanced detection for smaller surfaces - relaxed minimum size requirements
     final minSize = 0.1; // Reduced from 0.5m to 0.1m for better detection
     if (extent.x < minSize || extent.z < minSize) {
-      print('   ⚠️ Small surface detected: ${extent.x.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m (min: ${minSize}m)');
-      print('   ✅ Processing anyway for better detection coverage');
+      debugPrint('   ⚠️ Small surface detected: ${extent.x.toStringAsFixed(2)}m × ${extent.z.toStringAsFixed(2)}m (min: ${minSize}m)');
+      debugPrint('   ✅ Processing anyway for better detection coverage');
     }
     
     // Determine base plane type
     final baseType = _determinePlaneType(anchor);
-    print('   📐 Detected plane type: $baseType');
+    debugPrint('   📐 Detected plane type: $baseType');
     
     // 1. Add the main plane point
     points.add(MeasurementPoint(
@@ -548,18 +549,18 @@ class ARService {
       anchor.transform.getColumn(1).z,
     );
 
-    print('   📐 Plane normal: (${normal.x}, ${normal.y}, ${normal.z})');
-    print('   📐 Normal Y absolute: ${normal.y.abs()}');
+    debugPrint('   📐 Plane normal: (${normal.x}, ${normal.y}, ${normal.z})');
+    debugPrint('   📐 Normal Y absolute: ${normal.y.abs()}');
 
     // Check if plane is horizontal (floor/ceiling) or vertical (wall/partition)
     if (normal.y.abs() > 0.8) {
       final type = normal.y > 0 ? MeasurementType.floor : MeasurementType.ceiling;
-      print('   🏠 Detected as: ${type.toString().split('.').last} (horizontal plane)');
+      debugPrint('   🏠 Detected as: ${type.toString().split('.').last} (horizontal plane)');
       return type;
     } else {
       // For vertical planes, determine if it's a wall or partition
       final wallType = _classifyVerticalPlane(anchor);
-      print('   🏠 Detected as: ${wallType.toString().split('.').last} (vertical plane)');
+      debugPrint('   🏠 Detected as: ${wallType.toString().split('.').last} (vertical plane)');
       return wallType;
     }
   }
@@ -572,7 +573,7 @@ class ARService {
     final wallWidth = extent.x;
     final wallDepth = extent.z;
     
-    print('   🏗️ Analyzing vertical plane: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m × ${wallDepth.toStringAsFixed(2)}m');
+    debugPrint('   🏗️ Analyzing vertical plane: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m × ${wallDepth.toStringAsFixed(2)}m');
     
     // Partition characteristics (including floor-to-ceiling partitions):
     // - Usually thinner (less depth) - PRIMARY INDICATOR
@@ -595,10 +596,10 @@ class ARService {
     
     // 1. PRIMARY CHECK: Depth-based classification
     if (wallDepth < 0.15) { // Less than 15cm thick - likely partition
-      print('   🚧 Thin plane detected - likely partition (${wallDepth.toStringAsFixed(2)}m thick)');
+      debugPrint('   🚧 Thin plane detected - likely partition (${wallDepth.toStringAsFixed(2)}m thick)');
       return MeasurementType.partition;
     } else if (wallDepth > 0.25) { // More than 25cm thick - likely structural wall
-      print('   🏠 Thick plane detected - likely structural wall (${wallDepth.toStringAsFixed(2)}m thick)');
+      debugPrint('   🏠 Thick plane detected - likely structural wall (${wallDepth.toStringAsFixed(2)}m thick)');
       return MeasurementType.wall;
     }
     
@@ -606,14 +607,14 @@ class ARService {
     
     // Check if it's a partition based on width (narrow dividers)
     if (wallWidth < 1.2) { // Less than 1.2m wide
-      print('   🚧 Narrow plane detected - likely partition (${wallWidth.toStringAsFixed(2)}m wide)');
+      debugPrint('   🚧 Narrow plane detected - likely partition (${wallWidth.toStringAsFixed(2)}m wide)');
       return MeasurementType.partition;
     }
     
     // Check if it's a partition based on aspect ratio (very narrow)
     final aspectRatio = wallWidth / wallHeight;
     if (aspectRatio < 0.4) { // Very narrow compared to height
-      print('   🚧 Narrow aspect ratio detected - likely partition (ratio: ${aspectRatio.toStringAsFixed(2)})');
+      debugPrint('   🚧 Narrow aspect ratio detected - likely partition (ratio: ${aspectRatio.toStringAsFixed(2)})');
       return MeasurementType.partition;
     }
     
@@ -626,13 +627,13 @@ class ARService {
     
     // If the plane center is significantly above floor level, it might be a partition
     if (centerPosition.y > 1.2) { // More than 1.2m above floor
-      print('   🚧 Elevated plane detected - likely partition (${centerPosition.y.toStringAsFixed(2)}m above floor)');
+      debugPrint('   🚧 Elevated plane detected - likely partition (${centerPosition.y.toStringAsFixed(2)}m above floor)');
       return MeasurementType.partition;
     }
     
     // Check if it's a partition based on height (very short)
     if (wallHeight < 1.8) { // Less than 1.8m tall
-      print('   🚧 Short plane detected - likely partition (${wallHeight.toStringAsFixed(2)}m tall)');
+      debugPrint('   🚧 Short plane detected - likely partition (${wallHeight.toStringAsFixed(2)}m tall)');
       return MeasurementType.partition;
     }
     
@@ -641,7 +642,7 @@ class ARService {
     // If it's medium thickness, medium width, and floor-to-ceiling,
     // it could be either a structural wall or a full-height partition
     // In this case, we'll classify it as a wall for safety (structural assumption)
-    print('   🏠 Ambiguous case - defaulting to structural wall (medium thickness, full height)');
+    debugPrint('   🏠 Ambiguous case - defaulting to structural wall (medium thickness, full height)');
     return MeasurementType.wall;
   }
 
@@ -722,7 +723,7 @@ class ARService {
       p.type == MeasurementType.wall || p.type == MeasurementType.partition
     ).toList();
     
-    print('   📐 Detecting corners from ${walls.length} existing walls');
+    debugPrint('   📐 Detecting corners from ${walls.length} existing walls');
     
     // Find intersections between walls
     for (int i = 0; i < walls.length; i++) {
@@ -730,7 +731,7 @@ class ARService {
         final intersection = _findWallIntersection(walls[i], walls[j]);
         if (intersection != null) {
           actualCorners.add(intersection);
-          print('   ✅ Found wall intersection corner at: (${intersection.x.toStringAsFixed(2)}, ${intersection.y.toStringAsFixed(2)}, ${intersection.z.toStringAsFixed(2)})');
+          debugPrint('   ✅ Found wall intersection corner at: (${intersection.x.toStringAsFixed(2)}, ${intersection.y.toStringAsFixed(2)}, ${intersection.z.toStringAsFixed(2)})');
         }
       }
     }
@@ -751,7 +752,7 @@ class ARService {
       final direction = (wall2.position - wall1.position).normalized();
       final intersection = wall1.position + direction * (distance / 2);
       
-      print('   🔍 Potential wall intersection at distance: ${distance.toStringAsFixed(2)}m');
+      debugPrint('   🔍 Potential wall intersection at distance: ${distance.toStringAsFixed(2)}m');
       return intersection;
     }
     
@@ -777,7 +778,7 @@ class ARService {
       }
     }
     
-    print('   📐 Filtered ${corners.length} corners to ${uniqueCorners.length} unique corners');
+    debugPrint('   📐 Filtered ${corners.length} corners to ${uniqueCorners.length} unique corners');
     return uniqueCorners;
   }
 
@@ -787,8 +788,8 @@ class ARService {
     // REAL DETECTION: Only detect doors if ARKit actually finds door openings
     // This requires multiple plane detections or specific ARKit features
     
-    print('   🚪 REAL DETECTION: Analyzing wall for actual door openings');
-    print('   📏 Wall dimensions: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m');
+    debugPrint('   🚪 REAL DETECTION: Analyzing wall for actual door openings');
+    debugPrint('   📏 Wall dimensions: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m');
     
     // For now, we can only detect doors if:
     // 1. ARKit detects multiple planes (indicating openings)
@@ -811,9 +812,9 @@ class ARService {
       
       // For now, we'll be conservative and only detect doors
       // when we have clear evidence of openings
-      print('   🚪 Wall is large enough for doors, but no clear door openings detected by ARKit');
+      debugPrint('   🚪 Wall is large enough for doors, but no clear door openings detected by ARKit');
     } else {
-      print('   🚪 Wall too small for reliable door detection: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
+      debugPrint('   🚪 Wall too small for reliable door detection: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
     }
     
     return doors;
@@ -825,8 +826,8 @@ class ARService {
     // REAL DETECTION: Only detect windows if ARKit actually finds window openings
     // This requires multiple plane detections or specific ARKit features
     
-    print('   🪟 REAL DETECTION: Analyzing wall for actual window openings');
-    print('   📏 Wall dimensions: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m');
+    debugPrint('   🪟 REAL DETECTION: Analyzing wall for actual window openings');
+    debugPrint('   📏 Wall dimensions: ${extent.x.toStringAsFixed(2)}m × ${extent.y.toStringAsFixed(2)}m');
     
     // For now, we can only detect windows if:
     // 1. ARKit detects multiple planes (indicating openings)
@@ -846,9 +847,9 @@ class ARService {
       
       // For now, we'll be conservative and only detect windows
       // when we have clear evidence of openings
-      print('   🪟 Wall is large enough for windows, but no clear window openings detected by ARKit');
+      debugPrint('   🪟 Wall is large enough for windows, but no clear window openings detected by ARKit');
     } else {
-      print('   🪟 Wall too small for reliable window detection: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
+      debugPrint('   🪟 Wall too small for reliable window detection: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
     }
     
     return windows;
@@ -867,7 +868,7 @@ class ARService {
     final wallHeight = extent.y;
     final wallWidth = extent.x;
     
-    print('   🚪 Analyzing wall for doors: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
+    debugPrint('   🚪 Analyzing wall for doors: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
     
     // Enhanced door detection for glass doors and challenging conditions
     // Lower thresholds to detect doors on smaller walls and glass surfaces
@@ -876,7 +877,7 @@ class ARService {
       final doorConfig = _determineDoorConfiguration(wallWidth, wallHeight);
       
       if (doorConfig != null) {
-        print('   🚪 Detected ${doorConfig['type']}: ${doorConfig['width']}m × ${doorConfig['height']}m');
+        debugPrint('   🚪 Detected ${doorConfig['type']}: ${doorConfig['width']}m × ${doorConfig['height']}m');
         
         // Place doors at estimated positions
         final doorWidth = doorConfig['width'] as double;
@@ -889,14 +890,14 @@ class ARService {
           final doorX = center.x - (wallWidth / 2) + (doorWidth / 2) + (i * doorWidth);
           final doorY = center.y - (wallHeight / 2) + (doorHeight / 2);
           doors.add(Vector3(doorX, doorY, center.z));
-          print('   🚪 Added ${doorConfig['type']} at position: (${doorX.toStringAsFixed(2)}, ${doorY.toStringAsFixed(2)}, ${center.z.toStringAsFixed(2)})');
+          debugPrint('   🚪 Added ${doorConfig['type']} at position: (${doorX.toStringAsFixed(2)}, ${doorY.toStringAsFixed(2)}, ${center.z.toStringAsFixed(2)})');
         }
       }
     }
     
     // No fallback detection - only detect actual doors found by ARKit
     if (doors.isEmpty) {
-      print('   🚪 No doors detected on this wall - ARKit did not find door openings');
+      debugPrint('   🚪 No doors detected on this wall - ARKit did not find door openings');
     }
     
     return doors;
@@ -972,7 +973,7 @@ class ARService {
     final wallHeight = extent.y;
     final wallWidth = extent.x;
     
-    print('   🪟 Analyzing wall for windows: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
+    debugPrint('   🪟 Analyzing wall for windows: ${wallWidth.toStringAsFixed(2)}m × ${wallHeight.toStringAsFixed(2)}m');
     
     // Enhanced window detection for glass windows and challenging conditions
     // Lower thresholds to detect windows on smaller walls and glass surfaces
@@ -981,7 +982,7 @@ class ARService {
       final windowConfig = _determineWindowConfiguration(wallWidth, wallHeight);
       
       if (windowConfig != null) {
-        print('   🪟 Detected ${windowConfig['type']}: ${windowConfig['width']}m × ${windowConfig['height']}m');
+        debugPrint('   🪟 Detected ${windowConfig['type']}: ${windowConfig['width']}m × ${windowConfig['height']}m');
         
         // Place windows at estimated positions (above door level)
         final windowWidth = windowConfig['width'] as double;
@@ -992,14 +993,14 @@ class ARService {
         for (int i = 0; i < numWindows; i++) {
           final windowX = center.x - (wallWidth / 2) + (windowWidth / 2) + (i * windowWidth);
           windows.add(Vector3(windowX, windowY, center.z));
-          print('   🪟 Added ${windowConfig['type']} at position: (${windowX.toStringAsFixed(2)}, ${windowY.toStringAsFixed(2)}, ${center.z.toStringAsFixed(2)})');
+          debugPrint('   🪟 Added ${windowConfig['type']} at position: (${windowX.toStringAsFixed(2)}, ${windowY.toStringAsFixed(2)}, ${center.z.toStringAsFixed(2)})');
         }
       }
     }
     
     // No fallback detection - only detect actual windows found by ARKit
     if (windows.isEmpty) {
-      print('   🪟 No windows detected on this wall - ARKit did not find window openings');
+      debugPrint('   🪟 No windows detected on this wall - ARKit did not find window openings');
     }
     
     return windows;
@@ -1069,24 +1070,24 @@ class ARService {
   }
 
   void startScanning() {
-    print('🚀 Starting AR scanning...');
-    print('   Controller: ${_controller != null ? 'OK' : 'NULL'}');
-    print('   Config: ${_config != null ? 'OK' : 'NULL'}');
-    print('   Current scanning state: $_isScanning');
+    debugPrint('🚀 Starting AR scanning...');
+    debugPrint('   Controller: ${_controller != null ? 'OK' : 'NULL'}');
+    debugPrint('   Config: ${_config != null ? 'OK' : 'NULL'}');
+    debugPrint('   Current scanning state: $_isScanning');
     
     if (_controller == null) {
-      print('❌ Cannot start scanning - AR controller not initialized');
+      debugPrint('❌ Cannot start scanning - AR controller not initialized');
       _statusStreamController.add('Error: AR controller not initialized');
       return;
     }
     
     if (_config == null) {
-      print('❌ Cannot start scanning - AR config not initialized');
+      debugPrint('❌ Cannot start scanning - AR config not initialized');
       _statusStreamController.add('Error: AR config not initialized');
       return;
     }
     
-    print('✅ Starting scanning with valid controller and config');
+    debugPrint('✅ Starting scanning with valid controller and config');
     _isScanning = true;
     
     // Clear any existing points for a fresh start
@@ -1099,7 +1100,7 @@ class ARService {
     _planeDetectionCount.clear();
     _lastPlaneProcessed.clear();
     
-    print('✅ Scanning started - waiting for plane detection...');
+    debugPrint('✅ Scanning started - waiting for plane detection...');
     _statusStreamController.add('Starting enhanced scan - optimized for glass doors, windows, and challenging lighting');
     
     // Provide tips for challenging conditions
@@ -1134,10 +1135,10 @@ class ARService {
       
       // LiDAR provides enhanced depth information for better plane detection
       // ARKit automatically uses LiDAR when available for improved accuracy
-      print('🔬 LiDAR Mode: Enhanced ARKit plane detection with LiDAR depth data');
-      print('   - Improved plane detection accuracy');
-      print('   - Better occlusion handling');
-      print('   - Enhanced depth estimation');
+      debugPrint('🔬 LiDAR Mode: Enhanced ARKit plane detection with LiDAR depth data');
+      debugPrint('   - Improved plane detection accuracy');
+      debugPrint('   - Better occlusion handling');
+      debugPrint('   - Enhanced depth estimation');
       
       // Start enhanced plane detection with LiDAR
       _startEnhancedPlaneDetection();
@@ -1150,7 +1151,7 @@ class ARService {
   void _startEnhancedPlaneDetection() {
     // Enhanced plane detection using LiDAR depth data
     // ARKit automatically uses LiDAR when available
-    print('🎯 Enhanced plane detection started with LiDAR support');
+    debugPrint('🎯 Enhanced plane detection started with LiDAR support');
     
     // Set higher confidence threshold for LiDAR-enhanced detection
     _config = ARSessionConfig(
@@ -1173,10 +1174,10 @@ class ARService {
       
       // Depth camera provides enhanced depth information for better plane detection
       // ARKit uses TrueDepth camera data when available
-      print('📷 Depth Camera Mode: Enhanced ARKit plane detection with depth data');
-      print('   - Improved depth estimation');
-      print('   - Better surface detection');
-      print('   - Enhanced measurement accuracy');
+      debugPrint('📷 Depth Camera Mode: Enhanced ARKit plane detection with depth data');
+      debugPrint('   - Improved depth estimation');
+      debugPrint('   - Better surface detection');
+      debugPrint('   - Enhanced measurement accuracy');
       
       // Start depth-enhanced plane detection
       _startDepthEnhancedPlaneDetection();
@@ -1188,7 +1189,7 @@ class ARService {
   
   void _startDepthEnhancedPlaneDetection() {
     // Depth-enhanced plane detection using TrueDepth camera
-    print('🎯 Depth-enhanced plane detection started');
+    debugPrint('🎯 Depth-enhanced plane detection started');
     
     // Set enhanced confidence threshold for depth camera
     _config = ARSessionConfig(
@@ -1264,7 +1265,7 @@ class ARService {
   
   void setFeaturePointsVisibility(bool show) {
     _showFeaturePoints = show;
-    print('🎯 Feature points visualization: ${show ? "ON" : "OFF"}');
+    debugPrint('🎯 Feature points visualization: ${show ? "ON" : "OFF"}');
     
     if (_controller != null) {
       if (show) {
@@ -1278,27 +1279,27 @@ class ARService {
   void _updateFeaturePointsVisualization() {
     // This method is now handled by setFeaturePointsVisibility
     // which directly calls ARKit's native feature point methods
-    print('🎯 Feature points visualization updated via native ARKit methods');
+    debugPrint('🎯 Feature points visualization updated via native ARKit methods');
   }
   
   void _startFeaturePointsVisualization() {
     // This method is no longer needed since we use ARKit's native feature points
     // The native feature points are enabled/disabled directly via setFeaturePointsVisibility
-    print('🎯 Feature points visualization now handled by ARKit native methods');
+    debugPrint('🎯 Feature points visualization now handled by ARKit native methods');
   }
   
   void _queryARKitFeaturePoints() {
     if (_controller == null || !_showFeaturePoints) return;
     
     try {
-      print('   🔍 Enabling ARKit native feature points...');
+      debugPrint('   🔍 Enabling ARKit native feature points...');
       
       // Use ARKit's built-in feature points instead of custom spheres
       // This is much more efficient and shows actual ARKit feature points
       _enableARKitNativeFeaturePoints();
       
     } catch (e) {
-      print('❌ Error enabling ARKit feature points: $e');
+      debugPrint('❌ Error enabling ARKit feature points: $e');
     }
   }
   
@@ -1310,11 +1311,11 @@ class ARService {
       // For now, we'll show a status message indicating feature points are enabled
       // The actual feature points are controlled by ARKit's internal settings
       
-      print('   ✅ ARKit feature points visualization enabled');
+      debugPrint('   ✅ ARKit feature points visualization enabled');
       _statusStreamController.add('ARKit feature points: ON - Showing detected surfaces');
       
     } catch (e) {
-      print('❌ Error enabling ARKit feature points: $e');
+      debugPrint('❌ Error enabling ARKit feature points: $e');
       _statusStreamController.add('Error enabling feature points: $e');
     }
   }
@@ -1326,37 +1327,37 @@ class ARService {
       // Note: ARKit plugin may not have direct feature point visibility control
       // For now, we'll show a status message indicating feature points are disabled
       
-      print('   ✅ ARKit feature points visualization disabled');
+      debugPrint('   ✅ ARKit feature points visualization disabled');
       _statusStreamController.add('ARKit feature points: OFF');
       
     } catch (e) {
-      print('❌ Error disabling ARKit feature points: $e');
+      debugPrint('❌ Error disabling ARKit feature points: $e');
     }
   }
   
   void _visualizeDetectedPlanesAsFeaturePoints() {
     // This method is no longer needed since we use ARKit's native feature points
     // ARKit handles feature point visualization automatically
-    print('🎯 Custom feature point visualization removed - using ARKit native feature points');
+    debugPrint('🎯 Custom feature point visualization removed - using ARKit native feature points');
   }
   
   void _clearFeaturePointNodes() {
     // This method is no longer needed since we use ARKit's native feature points
     // ARKit manages feature point nodes automatically
-    print('🎯 Custom feature point node management removed - using ARKit native feature points');
+    debugPrint('🎯 Custom feature point node management removed - using ARKit native feature points');
   }
 
   void _addMeasurementPoint(MeasurementPoint point) {
     try {
-      print('🔍 AR SERVICE RAW DATA - Adding point:');
-      print('   - Point ID: ${point.id}');
-      print('   - Point Type: ${point.type}');
-      print('   - Point Label: ${point.label}');
-      print('   - Point Position: ${point.position}');
-      print('   - Point Timestamp: ${point.timestamp}');
-      print('   - Point toString: ${point.toString()}');
-      print('   - Current points count: ${_measurementPoints.length}');
-      print('   ---');
+      debugPrint('🔍 AR SERVICE RAW DATA - Adding point:');
+      debugPrint('   - Point ID: ${point.id}');
+      debugPrint('   - Point Type: ${point.type}');
+      debugPrint('   - Point Label: ${point.label}');
+      debugPrint('   - Point Position: ${point.position}');
+      debugPrint('   - Point Timestamp: ${point.timestamp}');
+      debugPrint('   - Point toString: ${point.toString()}');
+      debugPrint('   - Current points count: ${_measurementPoints.length}');
+      debugPrint('   ---');
       
       // Check for duplicate points to prevent spam - relaxed threshold for better detection
       final duplicateThreshold = 0.2; // Increased to 20cm for better detection
@@ -1366,18 +1367,18 @@ class ARService {
       });
       
       if (isDuplicate) {
-        print('   🚫 Skipping duplicate point: ${point.type} at ${point.position} (${(point.position - _measurementPoints.firstWhere((p) => p.type == point.type).position).length.toStringAsFixed(2)}m away)');
+        debugPrint('   🚫 Skipping duplicate point: ${point.type} at ${point.position} (${(point.position - _measurementPoints.firstWhere((p) => p.type == point.type).position).length.toStringAsFixed(2)}m away)');
         return;
       }
       
-      print('   📍 Adding point: ${point.type} at ${point.position} (Total: ${_measurementPoints.length + 1})');
+      debugPrint('   📍 Adding point: ${point.type} at ${point.position} (Total: ${_measurementPoints.length + 1})');
       _measurementPoints.add(point);
       
-      print('📊 AR SERVICE RAW DATA - After adding:');
-      print('   - Total points: ${_measurementPoints.length}');
-      print('   - Last point: ${_measurementPoints.last.toString()}');
-      print('   - Stream updated with ${_measurementPoints.length} points');
-      print('   ---');
+      debugPrint('📊 AR SERVICE RAW DATA - After adding:');
+      debugPrint('   - Total points: ${_measurementPoints.length}');
+      debugPrint('   - Last point: ${_measurementPoints.last.toString()}');
+      debugPrint('   - Stream updated with ${_measurementPoints.length} points');
+      debugPrint('   ---');
       
       // Send only the new point to avoid rebuilding entire ListView
       _measurementStreamController.add([point]); // Send only the new point
@@ -1386,7 +1387,7 @@ class ARService {
       // Log floor plan progress
       _logFloorPlanProgress();
     } catch (e) {
-      print('❌ Error adding measurement point: $e');
+      debugPrint('❌ Error adding measurement point: $e');
       _statusStreamController.add('Error adding point: $e');
     }
   }
@@ -1400,19 +1401,19 @@ class ARService {
     final floors = _measurementPoints.where((p) => p.type == MeasurementType.floor).length;
     final ceilings = _measurementPoints.where((p) => p.type == MeasurementType.ceiling).length;
     
-    print('   🏠 Floor Plan Progress: ${_measurementPoints.length} total points');
-    print('      🏗️ Walls: $walls, Partitions: $partitions');
-    print('      🚪 Doors: $doors, Windows: $windows');
-    print('      📐 Corners: $corners, Floors: $floors, Ceilings: $ceilings');
+    debugPrint('   🏠 Floor Plan Progress: ${_measurementPoints.length} total points');
+    debugPrint('      🏗️ Walls: $walls, Partitions: $partitions');
+    debugPrint('      🚪 Doors: $doors, Windows: $windows');
+    debugPrint('      📐 Corners: $corners, Floors: $floors, Ceilings: $ceilings');
   }
   
   void _provideScanningTips() {
-    print('   💡 Enhanced Detection Tips:');
-    print('      🔍 For glass doors/windows: Move slowly, scan from multiple angles');
-    print('      💡 For poor lighting: Use additional light sources, avoid shadows');
-    print('      🪟 For reflective surfaces: Scan at different distances');
-    print('      📱 For challenging areas: Hold device steady, scan systematically');
-    print('      ⏱️ Detection is now more sensitive - smaller surfaces will be detected');
+    debugPrint('   💡 Enhanced Detection Tips:');
+    debugPrint('      🔍 For glass doors/windows: Move slowly, scan from multiple angles');
+    debugPrint('      💡 For poor lighting: Use additional light sources, avoid shadows');
+    debugPrint('      🪟 For reflective surfaces: Scan at different distances');
+    debugPrint('      📱 For challenging areas: Hold device steady, scan systematically');
+    debugPrint('      ⏱️ Detection is now more sensitive - smaller surfaces will be detected');
   }
   
 
@@ -1425,7 +1426,7 @@ class ARService {
     });
     
     if (isDuplicate) {
-      print('🚫 Filtered duplicate point: ${point.type} at ${point.position} (${(point.position - _measurementPoints.firstWhere((p) => p.type == point.type).position).length.toStringAsFixed(2)}m away)');
+      debugPrint('🚫 Filtered duplicate point: ${point.type} at ${point.position} (${(point.position - _measurementPoints.firstWhere((p) => p.type == point.type).position).length.toStringAsFixed(2)}m away)');
       return null; // Skip duplicate point
     }
 
@@ -1435,7 +1436,7 @@ class ARService {
     
     // 3. Quality Check - relaxed bounds for better detection
     if (!_isPointQualityAcceptable(smoothedPosition)) {
-      print('🚫 Filtered low-quality point: ${point.type} at $smoothedPosition');
+      debugPrint('🚫 Filtered low-quality point: ${point.type} at $smoothedPosition');
       return null;
     }
 
@@ -1479,14 +1480,14 @@ class ARService {
     final distance = position.length;
     
     if (distance > maxDistance) {
-      print('⚠️ Point too far from origin: ${distance.toStringAsFixed(2)}m (max: ${maxDistance}m)');
+      debugPrint('⚠️ Point too far from origin: ${distance.toStringAsFixed(2)}m (max: ${maxDistance}m)');
       return false;
     }
     
     // Check for NaN or infinite values
     if (position.x.isNaN || position.y.isNaN || position.z.isNaN ||
         position.x.isInfinite || position.y.isInfinite || position.z.isInfinite) {
-      print('⚠️ Invalid position values detected');
+      debugPrint('⚠️ Invalid position values detected');
       return false;
     }
     
@@ -1552,7 +1553,7 @@ class ARService {
       throw Exception('No measurement points available');
     }
 
-    print('🏠 Generating multi-room floor plan from ${pointsToUse.length} points');
+    debugPrint('🏠 Generating multi-room floor plan from ${pointsToUse.length} points');
     _statusStreamController.add('Detecting multiple rooms from ${pointsToUse.length} measurement points...');
 
     // Use RoomDetectionService to detect multiple rooms
@@ -1565,7 +1566,7 @@ class ARService {
     final totalArea = rooms.fold(0.0, (sum, room) => sum + room.area);
     final totalRooms = rooms.length;
     
-    print('✅ Multi-room floor plan generated: $totalRooms rooms, ${totalArea.toStringAsFixed(1)}m² total');
+    debugPrint('✅ Multi-room floor plan generated: $totalRooms rooms, ${totalArea.toStringAsFixed(1)}m² total');
     _statusStreamController.add('Multi-room floor plan generated: $totalRooms rooms, ${totalArea.toStringAsFixed(1)}m² total');
     
     return rooms;
@@ -1618,7 +1619,7 @@ class ARService {
       // This would be replaced with actual hit testing in production
       return Vector3(0.0, 0.0, -1.0);
     } catch (e) {
-      print('Hit test error: $e');
+      debugPrint('Hit test error: $e');
     }
 
     return null;
@@ -1636,7 +1637,7 @@ class ARService {
       
       // Log floor plan progress instead of deleting points
       if (_measurementPoints.isNotEmpty) {
-        print('   🏠 Floor plan progress: ${_measurementPoints.length} points maintained');
+        debugPrint('   🏠 Floor plan progress: ${_measurementPoints.length} points maintained');
       }
     });
   }
@@ -1651,7 +1652,7 @@ class ARService {
         _planePositionHistory.remove(planeId);
         _planeDetectionCount.remove(planeId);
         _lastPlaneProcessed.remove(planeId);
-        print('   🧹 Cleaned up old tracking data for plane: $planeId');
+        debugPrint('   🧹 Cleaned up old tracking data for plane: $planeId');
         return true;
       }
       return false;
@@ -1662,8 +1663,8 @@ class ARService {
       return lastProcessed.isBefore(currentTime.subtract(const Duration(minutes: 30)));
     });
     
-    print('   🧹 Cleanup completed - tracking ${_planeFirstDetected.length} active planes, ${_lastPlaneProcessed.length} processed planes');
-    print('   🏠 Floor plan preserved: ${_measurementPoints.length} measurement points maintained');
+    debugPrint('   🧹 Cleanup completed - tracking ${_planeFirstDetected.length} active planes, ${_lastPlaneProcessed.length} processed planes');
+    debugPrint('   🏠 Floor plan preserved: ${_measurementPoints.length} measurement points maintained');
     
     // Monitor memory usage
     _monitorMemoryUsage();
@@ -1674,7 +1675,7 @@ class ARService {
     final totalPlanes = _planeFirstDetected.length;
     final totalProcessed = _lastPlaneProcessed.length;
     
-    print('   📊 Memory usage: $totalPoints measurement points, $totalPlanes tracked planes, $totalProcessed processed planes');
+    debugPrint('   📊 Memory usage: $totalPoints measurement points, $totalPlanes tracked planes, $totalProcessed processed planes');
     
     // Performance monitoring and warnings
     _monitorPerformance(totalPoints, totalPlanes);
@@ -1690,12 +1691,12 @@ class ARService {
         _planeDetectionCount.remove(key);
         _lastPlaneProcessed.remove(key);
       }
-      print('   🧹 Cleaned up $planesToRemove old plane tracking entries (keeping all $totalPoints measurement points)');
+      debugPrint('   🧹 Cleaned up $planesToRemove old plane tracking entries (keeping all $totalPoints measurement points)');
     }
     
     // Log floor plan completeness
     if (totalPoints > 0) {
-      print('   🏠 Floor plan maintained: $totalPoints points detected');
+      debugPrint('   🏠 Floor plan maintained: $totalPoints points detected');
     }
   }
   
@@ -1705,11 +1706,11 @@ class ARService {
       _statusStreamController.add(
         'Performance: Large scan detected ($pointCount points). Consider clearing old data.'
       );
-      print('   ⚠️ High point count: $pointCount - performance may be affected');
+      debugPrint('   ⚠️ High point count: $pointCount - performance may be affected');
     }
     
     if (planeCount > 50) {
-      print('   ⚠️ High plane count: $planeCount - monitoring performance');
+      debugPrint('   ⚠️ High plane count: $planeCount - monitoring performance');
       _statusStreamController.add(
         'Performance: Many planes detected ($planeCount). System optimized for efficiency.'
       );
@@ -1717,7 +1718,7 @@ class ARService {
     
     // Check for potential memory issues
     if (pointCount > 2000) {
-      print('   🚨 CRITICAL: Very high point count ($pointCount) - consider stopping scan');
+      debugPrint('   🚨 CRITICAL: Very high point count ($pointCount) - consider stopping scan');
       _statusStreamController.add(
         'Performance Warning: Very large scan ($pointCount points). Consider stopping and processing data.'
       );
@@ -1731,9 +1732,9 @@ class ARService {
     
     try {
       _controller!.remove('debug_sphere');
-      print('✅ Debug visualization removed');
+      debugPrint('✅ Debug visualization removed');
     } catch (e) {
-      print('⚠️ Error removing debug visualization: $e');
+      debugPrint('⚠️ Error removing debug visualization: $e');
     }
   }
 

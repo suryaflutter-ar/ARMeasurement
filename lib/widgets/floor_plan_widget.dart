@@ -84,7 +84,7 @@ class FloorPlanPainter extends CustomPainter {
     if (autoRotate) {
       final rotationAngle = _getFloorPlanRotation();
       if (rotationAngle != null) {
-        print('🧭 FloorPlanWidget: Applying automatic rotation: ${rotationAngle.toStringAsFixed(1)}°');
+        debugPrint('🧭 FloorPlanWidget: Applying automatic rotation: ${rotationAngle.toStringAsFixed(1)}°');
         canvas.save();
         canvas.translate(center.dx, center.dy);
         canvas.rotate(-rotationAngle * (math.pi / 180)); // Negative to align to North
@@ -194,7 +194,7 @@ class FloorPlanPainter extends CustomPainter {
   }
 
   void _drawSampleFloorPlan(Canvas canvas, Size size) {
-    print('🏠 FloorPlanWidget: Drawing sample floor plan for debugging');
+    debugPrint('🏠 FloorPlanWidget: Drawing sample floor plan for debugging');
     
     final center = Offset(size.width / 2, size.height / 2);
     final roomSize = 200.0;
@@ -208,7 +208,7 @@ class FloorPlanPainter extends CustomPainter {
     
     // Draw floor
     final floorPaint = Paint()
-      ..color = Colors.blue.withOpacity(0.1)
+      ..color = Colors.blue.withValues(alpha: 0.1)
       ..style = PaintingStyle.fill;
     canvas.drawRect(roomRect, floorPaint);
     
@@ -263,7 +263,7 @@ class FloorPlanPainter extends CustomPainter {
     );
     
     final labelBgPaint = Paint()
-      ..color = Colors.blue.withOpacity(0.8)
+      ..color = Colors.blue.withValues(alpha: 0.8)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(labelRect, const Radius.circular(8)),
@@ -303,18 +303,18 @@ class FloorPlanPainter extends CustomPainter {
       wall.metadata?['source'] == 'wall_transform'
     ).toList();
     
-    print('🏠 FloorPlanWidget: Found ${floorPolygonWalls.length} floor polygon walls and ${actualWalls.length} actual walls');
+    debugPrint('🏠 FloorPlanWidget: Found ${floorPolygonWalls.length} floor polygon walls and ${actualWalls.length} actual walls');
 
     // Use only floor polygon walls for room shape
     final wallPoints = floorPolygonWalls.map((wall) => _toScreenCoordinates(wall.position, pointType: wall.type, metadata: wall.metadata)).toList();
     
     // Debug: Print room information
-    print('🏠 FloorPlanWidget: Drawing room $roomIndex with ${floorPolygonWalls.length} floor polygon walls, ${room.doors.length} doors, ${room.windows.length} windows');
-    print('🏠 FloorPlanWidget: Wall points: ${wallPoints.map((p) => '(${p.dx.toStringAsFixed(2)}, ${p.dy.toStringAsFixed(2)})').join(', ')}');
+    debugPrint('🏠 FloorPlanWidget: Drawing room $roomIndex with ${floorPolygonWalls.length} floor polygon walls, ${room.doors.length} doors, ${room.windows.length} windows');
+    debugPrint('🏠 FloorPlanWidget: Wall points: ${wallPoints.map((p) => '(${p.dx.toStringAsFixed(2)}, ${p.dy.toStringAsFixed(2)})').join(', ')}');
     
     // Calculate room bounds for debugging
     final bounds = _calculateBounds();
-    print('🏠 FloorPlanWidget: Room bounds: ${bounds.toString()}');
+    debugPrint('🏠 FloorPlanWidget: Room bounds: ${bounds.toString()}');
     
     // Filter out invalid points
     final validWallPoints = wallPoints.where((point) => 
@@ -479,7 +479,7 @@ class FloorPlanPainter extends CustomPainter {
       
       gaps.add({'start': gapStart, 'end': gapEnd});
       
-      print('🔓 Opening ${opening.label}: normalized pos ${normalizedPosition.toStringAsFixed(2)}, gap: ${gapStart.toStringAsFixed(2)} to ${gapEnd.toStringAsFixed(2)}');
+      debugPrint('🔓 Opening ${opening.label}: normalized pos ${normalizedPosition.toStringAsFixed(2)}, gap: ${gapStart.toStringAsFixed(2)} to ${gapEnd.toStringAsFixed(2)}');
     }
     
     // Sort gaps by start position
@@ -559,7 +559,7 @@ class FloorPlanPainter extends CustomPainter {
   }
 
   void _drawDoorsAndWindows(Canvas canvas, Room room) {
-    print('🚪 FloorPlanWidget: Drawing ${room.doors.length} doors, ${room.windows.length} windows, and ${room.openings.length} openings');
+    debugPrint('🚪 FloorPlanWidget: Drawing ${room.doors.length} doors, ${room.windows.length} windows, and ${room.openings.length} openings');
     
     // FIRST: Draw walls to create the room boundaries (use only floor polygon walls)
     final floorPolygonWalls = room.walls.where((wall) => 
@@ -572,32 +572,32 @@ class FloorPlanPainter extends CustomPainter {
     // Debug: Log all door details before processing
     for (int i = 0; i < room.doors.length; i++) {
       final door = room.doors[i];
-      print('🚪 FloorPlanWidget: Raw door $i: ${door.label}');
-      print('   📍 Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
-      print('   📏 Dimensions: ${door.dimensions}');
-      print('   🧭 Metadata: ${door.metadata}');
+      debugPrint('🚪 FloorPlanWidget: Raw door $i: ${door.label}');
+      debugPrint('   📍 Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('   📏 Dimensions: ${door.dimensions}');
+      debugPrint('   🧭 Metadata: ${door.metadata}');
       if (door.metadata?['orientation'] != null) {
         final orientation = door.metadata!['orientation'] as Map<String, dynamic>;
-        print('   🧭 Orientation: ${orientation['angleDegrees']?.toStringAsFixed(1)}°');
+        debugPrint('   🧭 Orientation: ${orientation['angleDegrees']?.toStringAsFixed(1)}°');
       }
     }
     
     // Debug: Log wall information
-    print('🚪 FloorPlanWidget: Room has ${room.walls.length} walls:');
+    debugPrint('🚪 FloorPlanWidget: Room has ${room.walls.length} walls:');
     for (int i = 0; i < room.walls.length; i++) {
       final wall = room.walls[i];
       final wallScreen = _toScreenCoordinates(wall.position, pointType: wall.type, metadata: wall.metadata);
-      print('🚪 FloorPlanWidget: Wall $i: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)}) -> Screen: (${wallScreen.dx.toStringAsFixed(2)}, ${wallScreen.dy.toStringAsFixed(2)})');
+      debugPrint('🚪 FloorPlanWidget: Wall $i: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)}) -> Screen: (${wallScreen.dx.toStringAsFixed(2)}, ${wallScreen.dy.toStringAsFixed(2)})');
     }
     
     // Debug: Check what walls we're actually using
-    print('🔍 === WALL OBJECT ANALYSIS ===');
-    print('🔍 Room walls count: ${room.walls.length}');
+    debugPrint('🔍 === WALL OBJECT ANALYSIS ===');
+    debugPrint('🔍 Room walls count: ${room.walls.length}');
     for (int i = 0; i < room.walls.length; i++) {
       final wall = room.walls[i];
-      print('🔍 Wall $i: ${wall.id} (${wall.metadata?['source'] ?? 'no source'})');
+      debugPrint('🔍 Wall $i: ${wall.id} (${wall.metadata?['source'] ?? 'no source'})');
     }
-    print('🔍 === END WALL OBJECT ANALYSIS ===');
+    debugPrint('🔍 === END WALL OBJECT ANALYSIS ===');
     
     // We need to use the actual wall objects from JSON, not floor polygon corners
     // The floor polygon corners are being used as walls, but doors need to match with real walls
@@ -611,59 +611,59 @@ class FloorPlanPainter extends CustomPainter {
         && (wall.metadata?['source'] != 'floor_polygon')
     ).toList();
     
-    print('🔍 Found ${actualWalls.length} actual walls from JSON (not floor corners)');
+    debugPrint('🔍 Found ${actualWalls.length} actual walls from JSON (not floor corners)');
     for (int i = 0; i < actualWalls.length; i++) {
       final wall = actualWalls[i];
-      print('🔍 Actual Wall $i: ${wall.id}');
-      print('🔍   Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
-      print('🔍   Dimensions: ${wall.dimensions}');
-      print('🔍   Metadata: ${wall.metadata}');
+      debugPrint('🔍 Actual Wall $i: ${wall.id}');
+      debugPrint('🔍   Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
+      debugPrint('🔍   Dimensions: ${wall.dimensions}');
+      debugPrint('🔍   Metadata: ${wall.metadata}');
     }
     
     // If no actual walls found, we need to create them from the original JSON data
     // The room reconstruction process might not be including the real walls
     if (actualWalls.isEmpty) {
-      print('🔍 ⚠️ No actual walls found! This means the room reconstruction is not including real walls.');
-      print('🔍 We need to access the original wall data from the JSON.');
+      debugPrint('🔍 ⚠️ No actual walls found! This means the room reconstruction is not including real walls.');
+      debugPrint('🔍 We need to access the original wall data from the JSON.');
       
       // Don't create internal walls here - we'll handle them in the door matching logic
       // This preserves the original door matching for the first 2 doors
-      print('🔍 Using floor polygon walls for door matching');
+      debugPrint('🔍 Using floor polygon walls for door matching');
     }
     
     // Analyze each wall in detail
-    print('🔍 === DETAILED WALL ANALYSIS ===');
+    debugPrint('🔍 === DETAILED WALL ANALYSIS ===');
     for (int i = 0; i < room.walls.length; i++) {
       final wall = room.walls[i];
-      print('🔍 Wall $i:');
-      print('🔍   ID: ${wall.id}');
-      print('🔍   Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
-      print('🔍   Dimensions: ${wall.dimensions}');
-      print('🔍   Type: ${wall.type}');
-      print('🔍   Metadata: ${wall.metadata}');
+      debugPrint('🔍 Wall $i:');
+      debugPrint('🔍   ID: ${wall.id}');
+      debugPrint('🔍   Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
+      debugPrint('🔍   Dimensions: ${wall.dimensions}');
+      debugPrint('🔍   Type: ${wall.type}');
+      debugPrint('🔍   Metadata: ${wall.metadata}');
     }
     
     // Analyze each door in detail
-    print('🔍 === DETAILED DOOR ANALYSIS ===');
+    debugPrint('🔍 === DETAILED DOOR ANALYSIS ===');
     for (int i = 0; i < room.doors.length; i++) {
       final door = room.doors[i];
-      print('🔍 Door $i:');
-      print('🔍   ID: ${door.id}');
-      print('🔍   Label: ${door.label}');
-      print('🔍   Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
-      print('🔍   Dimensions: ${door.dimensions}');
-      print('🔍   Parent ID: ${door.parentIdentifier}');
-      print('🔍   Type: ${door.type}');
-      print('🔍   Metadata: ${door.metadata}');
+      debugPrint('🔍 Door $i:');
+      debugPrint('🔍   ID: ${door.id}');
+      debugPrint('🔍   Label: ${door.label}');
+      debugPrint('🔍   Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('🔍   Dimensions: ${door.dimensions}');
+      debugPrint('🔍   Parent ID: ${door.parentIdentifier}');
+      debugPrint('🔍   Type: ${door.type}');
+      debugPrint('🔍   Metadata: ${door.metadata}');
     }
-    print('🔍 === END COMPLETE DATA ANALYSIS ===');
+    debugPrint('🔍 === END COMPLETE DATA ANALYSIS ===');
     
     // Print complete room data for manual comparison with 3D model
     printCompleteRoomData(room);
     
     // Debug: Analyze door distribution and quality
-    print('🚪 === DOOR ANALYSIS ===');
-    print('🚪 Total doors found: ${room.doors.length}');
+    debugPrint('🚪 === DOOR ANALYSIS ===');
+    debugPrint('🚪 Total doors found: ${room.doors.length}');
     
     final doorsWithParents = <String>[];
     final doorsWithoutParents = <String>[];
@@ -676,17 +676,17 @@ class FloorPlanPainter extends CustomPainter {
         doorsWithoutParents.add(door.label ?? 'Door $i');
       }
       
-      print('🚪 Door $i: ${door.label}');
-      print('🚪   Dimensions: ${door.dimensions}');
-      print('🚪   Has parent: ${door.parentIdentifier != null}');
+      debugPrint('🚪 Door $i: ${door.label}');
+      debugPrint('🚪   Dimensions: ${door.dimensions}');
+      debugPrint('🚪   Has parent: ${door.parentIdentifier != null}');
       if (door.parentIdentifier != null) {
-        print('🚪   Parent ID: ${door.parentIdentifier!.substring(0, 8)}...');
+        debugPrint('🚪   Parent ID: ${door.parentIdentifier!.substring(0, 8)}...');
       }
     }
     
-    print('🚪 Doors with parent walls: ${doorsWithParents.length}');
-    print('🚪 Doors without parent walls: ${doorsWithoutParents.length}');
-    print('🚪 === END DOOR ANALYSIS ===');
+    debugPrint('🚪 Doors with parent walls: ${doorsWithParents.length}');
+    debugPrint('🚪 Doors without parent walls: ${doorsWithoutParents.length}');
+    debugPrint('🚪 === END DOOR ANALYSIS ===');
     
     // Track door-wall matching statistics
     int doorsWithParentMatch = 0;
@@ -698,27 +698,27 @@ class FloorPlanPainter extends CustomPainter {
     List<String> spatialMatches = [];
     List<String> orientationMatches = [];
     
-    print('🚪 === ENHANCED DOOR-WALL MATCHING ANALYSIS ===');
-    print('🚪 Total doors: ${room.doors.length}');
-    print('🚪 Total walls: ${room.walls.length}');
+    debugPrint('🚪 === ENHANCED DOOR-WALL MATCHING ANALYSIS ===');
+    debugPrint('🚪 Total doors: ${room.doors.length}');
+    debugPrint('🚪 Total walls: ${room.walls.length}');
     
     // Validate scan data first
     final dataIssues = _validateScanData(room.doors, room.walls);
     if (dataIssues.isNotEmpty) {
-      print('🚪 ⚠️ DATA VALIDATION ISSUES:');
+      debugPrint('🚪 ⚠️ DATA VALIDATION ISSUES:');
       for (int i = 0; i < dataIssues.length; i++) {
-        print('🚪   ${i + 1}. ${dataIssues[i]}');
+        debugPrint('🚪   ${i + 1}. ${dataIssues[i]}');
       }
     }
     
     // Enhanced door-wall matching with multiple strategies
     for (int i = 0; i < room.doors.length; i++) {
       final door = room.doors[i];
-      print('🚪 === PROCESSING DOOR $i ===');
-      print('🚪 Door: ${door.label}');
-      print('🚪 Door ID: ${door.id}');
-      print('🚪 Door parentIdentifier: ${door.parentIdentifier}');
-      print('🚪 Door dimensions: ${door.dimensions}');
+      debugPrint('🚪 === PROCESSING DOOR $i ===');
+      debugPrint('🚪 Door: ${door.label}');
+      debugPrint('🚪 Door ID: ${door.id}');
+      debugPrint('🚪 Door parentIdentifier: ${door.parentIdentifier}');
+      debugPrint('🚪 Door dimensions: ${door.dimensions}');
       
       // Enhanced matching with multiple strategies
       final matchResult = _findParentWallEnhanced(door, room.walls);
@@ -727,10 +727,10 @@ class FloorPlanPainter extends CustomPainter {
       final matchScore = matchResult['score'] as double?;
       
       if (parentWall != null) {
-        print('🚪 ✅ Found parent wall: ${parentWall.id}');
-        print('🚪 📊 Match type: $matchType');
+        debugPrint('🚪 ✅ Found parent wall: ${parentWall.id}');
+        debugPrint('🚪 📊 Match type: $matchType');
         if (matchScore != null) {
-          print('🚪 📈 Match score: ${matchScore.toStringAsFixed(3)}');
+          debugPrint('🚪 📈 Match score: ${matchScore.toStringAsFixed(3)}');
         }
         
         // Track different match types
@@ -751,13 +751,13 @@ class FloorPlanPainter extends CustomPainter {
         
         _drawDoorOnParentWall(canvas, door, parentWall, room.walls, room.doors);
       } else {
-        print('🚪 ❌ No parent wall found for door ${door.label}');
+        debugPrint('🚪 ❌ No parent wall found for door ${door.label}');
         doorsWithoutParentMatch++;
         unmatchedDoors.add('Door "${door.label}" (parent: ${door.parentIdentifier})');
         // Fallback to distance-based positioning
         _drawDoorWithWallBreak(canvas, door, room.walls);
       }
-      print('🚪 === END PROCESSING DOOR $i ===');
+      debugPrint('🚪 === END PROCESSING DOOR $i ===');
     }
     
     // Print comprehensive matching statistics
@@ -776,65 +776,65 @@ class FloorPlanPainter extends CustomPainter {
   
   /// Print comprehensive door-wall matching summary
   void _printDoorWallMatchingSummary(Room room, int doorsWithMatch, int doorsWithoutMatch, List<String> matchedPairs, List<String> unmatchedDoors) {
-    print('📊 === FINAL DOOR-WALL MATCHING SUMMARY ===');
-    print('📊 Room: ${room.name}');
-    print('📊 Total walls: ${room.walls.length}');
-    print('📊 Total doors: ${room.doors.length}');
-    print('📊 Total windows: ${room.windows.length}');
-    print('📊');
-    print('📊 DOOR MATCHING RESULTS:');
-    print('📊   ✅ Successfully matched: $doorsWithMatch doors');
-    print('📊   ❌ Failed to match: $doorsWithoutMatch doors');
-    print('📊   📈 Success rate: ${room.doors.isNotEmpty ? (doorsWithMatch / room.doors.length * 100).toStringAsFixed(1) : 0}%');
+    debugPrint('📊 === FINAL DOOR-WALL MATCHING SUMMARY ===');
+    debugPrint('📊 Room: ${room.name}');
+    debugPrint('📊 Total walls: ${room.walls.length}');
+    debugPrint('📊 Total doors: ${room.doors.length}');
+    debugPrint('📊 Total windows: ${room.windows.length}');
+    debugPrint('📊');
+    debugPrint('📊 DOOR MATCHING RESULTS:');
+    debugPrint('📊   ✅ Successfully matched: $doorsWithMatch doors');
+    debugPrint('📊   ❌ Failed to match: $doorsWithoutMatch doors');
+    debugPrint('📊   📈 Success rate: ${room.doors.isNotEmpty ? (doorsWithMatch / room.doors.length * 100).toStringAsFixed(1) : 0}%');
     
     if (doorsWithMatch > 0) {
-      print('📊');
-      print('📊 SUCCESSFUL DOOR-WALL PAIRS:');
+      debugPrint('📊');
+      debugPrint('📊 SUCCESSFUL DOOR-WALL PAIRS:');
       for (int i = 0; i < matchedPairs.length; i++) {
-        print('📊   ${i + 1}. ${matchedPairs[i]}');
+        debugPrint('📊   ${i + 1}. ${matchedPairs[i]}');
       }
     }
     
     if (doorsWithoutMatch > 0) {
-      print('📊');
-      print('📊 UNMATCHED DOORS (using fallback positioning):');
+      debugPrint('📊');
+      debugPrint('📊 UNMATCHED DOORS (using fallback positioning):');
       for (int i = 0; i < unmatchedDoors.length; i++) {
-        print('📊   ${i + 1}. ${unmatchedDoors[i]}');
+        debugPrint('📊   ${i + 1}. ${unmatchedDoors[i]}');
       }
     }
     
-    print('📊 === END FINAL SUMMARY ===');
+    debugPrint('📊 === END FINAL SUMMARY ===');
   }
 
   /// Helper method to print complete room data for debugging
   void printCompleteRoomData(Room room) {
-    print('📊 === COMPLETE ROOM DATA FOR DEBUGGING ===');
-    print('📊 This data can be compared with your 3D model to identify discrepancies');
-    print('📊');
+    debugPrint('📊 === COMPLETE ROOM DATA FOR DEBUGGING ===');
+    debugPrint('📊 This data can be compared with your 3D model to identify discrepancies');
+    debugPrint('📊');
     
-    print('📊 WALLS (${room.walls.length} total):');
+    debugPrint('📊 WALLS (${room.walls.length} total):');
     for (int i = 0; i < room.walls.length; i++) {
       final wall = room.walls[i];
-      print('📊   Wall $i:');
-      print('📊     ID: ${wall.id}');
-      print('📊     Dimensions: ${wall.dimensions}');
-      print('📊     Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
+      debugPrint('📊   Wall $i:');
+      debugPrint('📊     ID: ${wall.id}');
+      debugPrint('📊     Dimensions: ${wall.dimensions}');
+      debugPrint('📊     Position: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.y.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
     }
     
-    print('📊');
-    print('📊 DOORS (${room.doors.length} total):');
+    debugPrint('📊');
+    debugPrint('📊 DOORS (${room.doors.length} total):');
     for (int i = 0; i < room.doors.length; i++) {
       final door = room.doors[i];
-      print('📊   Door $i:');
-      print('📊     ID: ${door.id}');
-      print('📊     Label: ${door.label}');
-      print('📊     Parent Wall ID: ${door.parentIdentifier}');
-      print('📊     Dimensions: ${door.dimensions}');
-      print('📊     Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('📊   Door $i:');
+      debugPrint('📊     ID: ${door.id}');
+      debugPrint('📊     Label: ${door.label}');
+      debugPrint('📊     Parent Wall ID: ${door.parentIdentifier}');
+      debugPrint('📊     Dimensions: ${door.dimensions}');
+      debugPrint('📊     Position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
     }
     
-    print('📊');
-    print('📊 DOOR-WALL MAPPING:');
+    debugPrint('📊');
+    debugPrint('📊 DOOR-WALL MAPPING:');
     for (int i = 0; i < room.doors.length; i++) {
       final door = room.doors[i];
       if (door.parentIdentifier != null) {
@@ -847,13 +847,13 @@ class FloorPlanPainter extends CustomPainter {
             timestamp: DateTime.now(),
           ),
         );
-        print('📊   Door ${door.label} → Wall ${parentWall.id.substring(0, 8)}... (${parentWall.dimensions})');
+        debugPrint('📊   Door ${door.label} → Wall ${parentWall.id.substring(0, 8)}... (${parentWall.dimensions})');
       } else {
-        print('📊   Door ${door.label} → NO PARENT WALL');
+        debugPrint('📊   Door ${door.label} → NO PARENT WALL');
       }
     }
     
-    print('📊 === END COMPLETE ROOM DATA ===');
+    debugPrint('📊 === END COMPLETE ROOM DATA ===');
   }
 
 
@@ -863,13 +863,13 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Enhanced multi-strategy door-wall matching
   Map<String, dynamic> _findParentWallEnhanced(MeasurementPoint door, List<MeasurementPoint> walls) {
-    print('🔍 === ENHANCED DOOR-WALL MATCHING ===');
+    debugPrint('🔍 === ENHANCED DOOR-WALL MATCHING ===');
     
     // Method 1: Exact parentIdentifier match
     if (door.parentIdentifier != null) {
       final exactMatch = _findWallById(door.parentIdentifier, walls);
       if (exactMatch != null) {
-        print('🔍 ✅ Method 1: Exact parent identifier match');
+        debugPrint('🔍 ✅ Method 1: Exact parent identifier match');
         return {
           'wall': exactMatch,
           'type': 'exact_parent_match',
@@ -881,18 +881,18 @@ class FloorPlanPainter extends CustomPainter {
     // Method 2: Spatial proximity matching
     final spatialMatch = _findWallBySpatialProximity(door, walls);
     if (spatialMatch['wall'] != null) {
-      print('🔍 ✅ Method 2: Spatial proximity match');
+      debugPrint('🔍 ✅ Method 2: Spatial proximity match');
       return spatialMatch;
     }
     
     // Method 3: Orientation matching
     final orientationMatch = _findWallByOrientation(door, walls);
     if (orientationMatch['wall'] != null) {
-      print('🔍 ✅ Method 3: Orientation match');
+      debugPrint('🔍 ✅ Method 3: Orientation match');
       return orientationMatch;
     }
     
-    print('🔍 ❌ No matching strategy found');
+    debugPrint('🔍 ❌ No matching strategy found');
     return {
       'wall': null,
       'type': 'no_match',
@@ -902,7 +902,7 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Find wall by spatial proximity to door
   Map<String, dynamic> _findWallBySpatialProximity(MeasurementPoint door, List<MeasurementPoint> walls) {
-    print('🔍 🔍 Trying spatial proximity matching...');
+    debugPrint('🔍 🔍 Trying spatial proximity matching...');
     
     final doorCenter = door.position;
     final doorNormal = _calculateDoorNormal(door);
@@ -913,7 +913,7 @@ class FloorPlanPainter extends CustomPainter {
     
     for (final wall in walls) {
       final score = _calculateSpatialMatchingScore(doorCenter, doorNormal, wall, walls);
-      print('🔍   Wall ${wall.id}: score ${score.toStringAsFixed(3)}');
+      debugPrint('🔍   Wall ${wall.id}: score ${score.toStringAsFixed(3)}');
       
       if (score < bestScore && score < threshold) {
         bestScore = score;
@@ -922,7 +922,7 @@ class FloorPlanPainter extends CustomPainter {
     }
     
     if (bestWall != null) {
-      print('🔍   ✅ Best spatial match: ${bestWall.id} (score: ${bestScore.toStringAsFixed(3)})');
+      debugPrint('🔍   ✅ Best spatial match: ${bestWall.id} (score: ${bestScore.toStringAsFixed(3)})');
       return {
         'wall': bestWall,
         'type': 'proximity_match',
@@ -930,7 +930,7 @@ class FloorPlanPainter extends CustomPainter {
       };
     }
     
-    print('🔍   ❌ No spatial match found');
+    debugPrint('🔍   ❌ No spatial match found');
     return {
       'wall': null,
       'type': 'no_match',
@@ -940,7 +940,7 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Find wall by orientation alignment with door
   Map<String, dynamic> _findWallByOrientation(MeasurementPoint door, List<MeasurementPoint> walls) {
-    print('🔍 🔍 Trying orientation matching...');
+    debugPrint('🔍 🔍 Trying orientation matching...');
     
     final doorNormal = _calculateDoorNormal(door);
     
@@ -950,7 +950,7 @@ class FloorPlanPainter extends CustomPainter {
     
     for (final wall in walls) {
       final score = _calculateOrientationMatchingScore(doorNormal, wall, walls);
-      print('🔍   Wall ${wall.id}: orientation score ${score.toStringAsFixed(3)}');
+      debugPrint('🔍   Wall ${wall.id}: orientation score ${score.toStringAsFixed(3)}');
       
       if (score < bestScore && score < threshold) {
         bestScore = score;
@@ -959,7 +959,7 @@ class FloorPlanPainter extends CustomPainter {
     }
     
     if (bestWall != null) {
-      print('🔍   ✅ Best orientation match: ${bestWall.id} (score: ${bestScore.toStringAsFixed(3)})');
+      debugPrint('🔍   ✅ Best orientation match: ${bestWall.id} (score: ${bestScore.toStringAsFixed(3)})');
       return {
         'wall': bestWall,
         'type': 'orientation_match',
@@ -967,7 +967,7 @@ class FloorPlanPainter extends CustomPainter {
       };
     }
     
-    print('🔍   ❌ No orientation match found');
+    debugPrint('🔍   ❌ No orientation match found');
     return {
       'wall': null,
       'type': 'no_match',
@@ -1074,54 +1074,54 @@ class FloorPlanPainter extends CustomPainter {
     final totalMatches = exactMatches + spatialMatches + orientationMatches;
     final successRate = room.doors.isNotEmpty ? (totalMatches / room.doors.length * 100) : 0;
     
-    print('🚪 === ENHANCED MATCHING RESULTS ===');
-    print('🚪 📊 MATCHING STATISTICS:');
-    print('🚪   ✅ Exact parent matches: $exactMatches');
-    print('🚪   🔍 Spatial proximity matches: $spatialMatches');
-    print('🚪   🧭 Orientation matches: $orientationMatches');
-    print('🚪   ❌ No matches: $noMatches');
-    print('🚪   📈 Total success rate: ${successRate.toStringAsFixed(1)}%');
+    debugPrint('🚪 === ENHANCED MATCHING RESULTS ===');
+    debugPrint('🚪 📊 MATCHING STATISTICS:');
+    debugPrint('🚪   ✅ Exact parent matches: $exactMatches');
+    debugPrint('🚪   🔍 Spatial proximity matches: $spatialMatches');
+    debugPrint('🚪   🧭 Orientation matches: $orientationMatches');
+    debugPrint('🚪   ❌ No matches: $noMatches');
+    debugPrint('🚪   📈 Total success rate: ${successRate.toStringAsFixed(1)}%');
     
     if (exactPairs.isNotEmpty) {
-      print('🚪 === EXACT PARENT MATCHES ===');
+      debugPrint('🚪 === EXACT PARENT MATCHES ===');
       for (int i = 0; i < exactPairs.length; i++) {
-        print('🚪   ${i + 1}. ${exactPairs[i]}');
+        debugPrint('🚪   ${i + 1}. ${exactPairs[i]}');
       }
     }
     
     if (spatialPairs.isNotEmpty) {
-      print('🚪 === SPATIAL PROXIMITY MATCHES ===');
+      debugPrint('🚪 === SPATIAL PROXIMITY MATCHES ===');
       for (int i = 0; i < spatialPairs.length; i++) {
-        print('🚪   ${i + 1}. ${spatialPairs[i]}');
+        debugPrint('🚪   ${i + 1}. ${spatialPairs[i]}');
       }
     }
     
     if (orientationPairs.isNotEmpty) {
-      print('🚪 === ORIENTATION MATCHES ===');
+      debugPrint('🚪 === ORIENTATION MATCHES ===');
       for (int i = 0; i < orientationPairs.length; i++) {
-        print('🚪   ${i + 1}. ${orientationPairs[i]}');
+        debugPrint('🚪   ${i + 1}. ${orientationPairs[i]}');
       }
     }
     
     if (unmatchedDoors.isNotEmpty) {
-      print('🚪 === UNMATCHED DOORS ===');
+      debugPrint('🚪 === UNMATCHED DOORS ===');
       for (int i = 0; i < unmatchedDoors.length; i++) {
-        print('🚪   ${i + 1}. ${unmatchedDoors[i]}');
+        debugPrint('🚪   ${i + 1}. ${unmatchedDoors[i]}');
       }
     }
     
-    print('🚪 === END ENHANCED MATCHING RESULTS ===');
+    debugPrint('🚪 === END ENHANCED MATCHING RESULTS ===');
   }
 
   /// Simple method to find wall by ID - direct parent-child matching
   MeasurementPoint? _findWallById(String? wallId, List<MeasurementPoint> walls) {
     if (wallId == null) {
-      print('🔗 No wall ID provided');
+      debugPrint('🔗 No wall ID provided');
       return null;
     }
     
-    print('🔗 Looking for wall with ID: $wallId');
-    print('🔗 Available walls (${walls.length} total):');
+    debugPrint('🔗 Looking for wall with ID: $wallId');
+    debugPrint('🔗 Available walls (${walls.length} total):');
     
     int exactMatches = 0;
     int partialMatches = 0;
@@ -1129,12 +1129,12 @@ class FloorPlanPainter extends CustomPainter {
     
     for (int i = 0; i < walls.length; i++) {
       final wall = walls[i];
-      print('🔗   Wall $i: ID="${wall.id}" (length: ${wall.id.length})');
+      debugPrint('🔗   Wall $i: ID="${wall.id}" (length: ${wall.id.length})');
       
       // Check for exact match
       if (wall.id == wallId) {
         exactMatches++;
-        print('🔗 ✅ Found exact matching wall: ${wall.id}');
+        debugPrint('🔗 ✅ Found exact matching wall: ${wall.id}');
         return wall;
       }
       
@@ -1143,22 +1143,22 @@ class FloorPlanPainter extends CustomPainter {
         if (wall.id.substring(0, 8) == wallId.substring(0, 8)) {
           partialMatches++;
           similarIds.add(wall.id);
-          print('🔗 🔍 Partial match found: ${wall.id} (first 8 chars match)');
+          debugPrint('🔗 🔍 Partial match found: ${wall.id} (first 8 chars match)');
         }
       }
     }
     
-    print('🔗 ❌ No exact wall found with ID: $wallId');
-    print('🔗 📊 Matching statistics:');
-    print('🔗   - Exact matches: $exactMatches');
-    print('🔗   - Partial matches: $partialMatches');
-    print('🔗   - Door parentIdentifier length: ${wallId.length}');
-    print('🔗   - Door parentIdentifier bytes: ${wallId.codeUnits}');
+    debugPrint('🔗 ❌ No exact wall found with ID: $wallId');
+    debugPrint('🔗 📊 Matching statistics:');
+    debugPrint('🔗   - Exact matches: $exactMatches');
+    debugPrint('🔗   - Partial matches: $partialMatches');
+    debugPrint('🔗   - Door parentIdentifier length: ${wallId.length}');
+    debugPrint('🔗   - Door parentIdentifier bytes: ${wallId.codeUnits}');
     
     if (similarIds.isNotEmpty) {
-      print('🔗 🔍 Similar wall IDs found:');
+      debugPrint('🔗 🔍 Similar wall IDs found:');
       for (int i = 0; i < similarIds.length; i++) {
-        print('🔗   ${i + 1}. ${similarIds[i]}');
+        debugPrint('🔗   ${i + 1}. ${similarIds[i]}');
       }
     }
     
@@ -1178,21 +1178,21 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Dynamic Door-Wall Matching Algorithm with Compatibility Scoring
   Map<String, dynamic> _findBestWallForDoor(MeasurementPoint door, List<MeasurementPoint> walls, List<MeasurementPoint> allDoors) {
-    print('🔍 Finding best wall for door ${door.label}...');
+    debugPrint('🔍 Finding best wall for door ${door.label}...');
     
     // Find the floor polygon segment closest to the DOOR's actual position
     final wallSegment = _findWallSegmentForDoor(door, walls, allDoors);
     if (wallSegment != null) {
-      print('🔍 ✅ Found floor polygon segment for door');
+      debugPrint('🔍 ✅ Found floor polygon segment for door');
       
       // Find parent wall FIRST (from actual walls, not floor polygon)
       final parentWall = door.parentIdentifier != null 
           ? _findWallById(door.parentIdentifier, walls) 
           : null;
       
-      print('🔍 Parent wall for offset calculation: ${parentWall?.id ?? "none"}');
+      debugPrint('🔍 Parent wall for offset calculation: ${parentWall?.id ?? "none"}');
       if (parentWall != null) {
-        print('🔍 Parent wall position: (${parentWall.position.x.toStringAsFixed(3)}, ${parentWall.position.z.toStringAsFixed(3)})');
+        debugPrint('🔍 Parent wall position: (${parentWall.position.x.toStringAsFixed(3)}, ${parentWall.position.z.toStringAsFixed(3)})');
       }
       
       // Calculate door position along the wall segment using ACTUAL parent wall
@@ -1225,7 +1225,7 @@ class FloorPlanPainter extends CustomPainter {
       
       final score = _calculateDoorWallCompatibility(door, wall1, wall2);
       
-      print('🔍 Wall segment $i: score ${score.toStringAsFixed(2)}');
+      debugPrint('🔍 Wall segment $i: score ${score.toStringAsFixed(2)}');
       
       if (score < bestScore) {
         bestScore = score;
@@ -1233,11 +1233,11 @@ class FloorPlanPainter extends CustomPainter {
         bestPosition = _projectDoorOntoWall(door, wall1, wall2);
         bestAngle = _calculateWallAngle(wall1, wall2);
         
-        print('🔍 ✅ New best wall found! Score: ${score.toStringAsFixed(2)}');
+        debugPrint('🔍 ✅ New best wall found! Score: ${score.toStringAsFixed(2)}');
       }
     }
     
-    print('🔍 🏆 Final result: Wall ${bestWall?.id.substring(0, 8) ?? 'null'}, Score: ${bestScore.toStringAsFixed(2)}');
+    debugPrint('🔍 🏆 Final result: Wall ${bestWall?.id.substring(0, 8) ?? 'null'}, Score: ${bestScore.toStringAsFixed(2)}');
     
     return {
       'wall': bestWall,
@@ -1268,7 +1268,7 @@ class FloorPlanPainter extends CustomPainter {
     // 3. Parent-child relationship (if available)
     if (door.parentIdentifier == wall1.id) {
       score -= 100.0; // Strong preference for exact parent match
-      print('🔍 🎯 Exact parent match found! Score bonus: -100.0');
+      debugPrint('🔍 🎯 Exact parent match found! Score bonus: -100.0');
     }
     
     return score;
@@ -1303,26 +1303,26 @@ class FloorPlanPainter extends CustomPainter {
     final actualWalls = walls.where((w) => w.metadata?['source'] == 'wall_transform').toList();
     
     if (floorPolygonWalls.isEmpty) {
-      print('⚠️ No floor polygon walls found');
+      debugPrint('⚠️ No floor polygon walls found');
       return null;
     }
     
-    print('🔍 ========================================');
-    print('🔍 Finding segment for ${door.label}');
+    debugPrint('🔍 ========================================');
+    debugPrint('🔍 Finding segment for ${door.label}');
     
     // STEP 1: Get parent wall properties (search in actual walls)
     final parentWall = door.parentIdentifier != null ? _findWallById(door.parentIdentifier, actualWalls) : null;
     
     if (parentWall == null) {
-      print('⚠️ No parent wall found, using door position fallback');
+      debugPrint('⚠️ No parent wall found, using door position fallback');
       return null;
     }
     
     final parentWallLength = parentWall.dimensions?['width'] ?? 0.0;
     final parentWallTransform = parentWall.metadata?['transform'] as List?;
     
-    print('🔍 Parent Wall: ${parentWall.id.substring(0, 8)}');
-    print('🔍 Parent Wall Length: ${parentWallLength.toStringAsFixed(2)}m');
+    debugPrint('🔍 Parent Wall: ${parentWall.id.substring(0, 8)}');
+    debugPrint('🔍 Parent Wall Length: ${parentWallLength.toStringAsFixed(2)}m');
     
     // Extract parent wall orientation from transform matrix
     double? parentWallOrientation;
@@ -1330,7 +1330,7 @@ class FloorPlanPainter extends CustomPainter {
       final wallDirX = parentWallTransform[8] as double;
       final wallDirZ = parentWallTransform[10] as double;
       parentWallOrientation = math.atan2(wallDirZ, wallDirX);
-      print('🔍 Parent Wall Orientation: ${(parentWallOrientation * 180 / math.pi).toStringAsFixed(1)}°');
+      debugPrint('🔍 Parent Wall Orientation: ${(parentWallOrientation * 180 / math.pi).toStringAsFixed(1)}°');
     }
     
     // STEP 2: Find floor polygon segments matching by DIMENSION + ORIENTATION
@@ -1366,9 +1366,9 @@ class FloorPlanPainter extends CustomPainter {
         orientationScore = math.min(angleDiff, perpAngleDiff);
       }
       
-      print('🔍   Segment $i: (${segX1.toStringAsFixed(2)}, ${segY1.toStringAsFixed(2)}) → (${segX2.toStringAsFixed(2)}, ${segY2.toStringAsFixed(2)})');
-      print('      Length: ${segLength.toStringAsFixed(2)}m (diff: ${lengthDiff.toStringAsFixed(2)}m) ${lengthMatch ? "✓" : "✗"}');
-      print('      Orientation: ${(segOrientation * 180 / math.pi).toStringAsFixed(1)}° (score: ${orientationScore.toStringAsFixed(2)})');
+      debugPrint('🔍   Segment $i: (${segX1.toStringAsFixed(2)}, ${segY1.toStringAsFixed(2)}) → (${segX2.toStringAsFixed(2)}, ${segY2.toStringAsFixed(2)})');
+      debugPrint('      Length: ${segLength.toStringAsFixed(2)}m (diff: ${lengthDiff.toStringAsFixed(2)}m) ${lengthMatch ? "✓" : "✗"}');
+      debugPrint('      Orientation: ${(segOrientation * 180 / math.pi).toStringAsFixed(1)}° (score: ${orientationScore.toStringAsFixed(2)})');
       
       if (lengthMatch) {
         candidates.add({
@@ -1385,47 +1385,47 @@ class FloorPlanPainter extends CustomPainter {
     
     // STEP 3: Smart distribution for doors of same size
     if (candidates.isNotEmpty) {
-      print('🔍 Found ${candidates.length} matching candidates');
+      debugPrint('🔍 Found ${candidates.length} matching candidates');
       
       // If multiple candidates with same dimensions, use smart left/right distribution
       if (candidates.length > 1) {
         final doorX = door.position.x;
-        print('🔍 Multiple candidates found, using smart left/right distribution');
-        print('🔍 Door X position: ${doorX.toStringAsFixed(2)}');
+        debugPrint('🔍 Multiple candidates found, using smart left/right distribution');
+        debugPrint('🔍 Door X position: ${doorX.toStringAsFixed(2)}');
         
         // Sort candidates by average X position (left to right)
         candidates.sort((a, b) => (a['avgX'] as double).compareTo(b['avgX'] as double));
         
-        print('🔍 Available candidates (sorted left to right):');
+        debugPrint('🔍 Available candidates (sorted left to right):');
         for (int i = 0; i < candidates.length; i++) {
           final candidate = candidates[i];
           final avgX = candidate['avgX'] as double;
           final wall1 = candidate['wall1'] as MeasurementPoint;
           final wall2 = candidate['wall2'] as MeasurementPoint;
-          print('🔍   Candidate $i: avgX=${avgX.toStringAsFixed(2)}, segment: (${wall1.position.x.toStringAsFixed(2)}, ${wall1.position.y != 0 ? wall1.position.y : wall1.position.z}) → (${wall2.position.x.toStringAsFixed(2)}, ${wall2.position.y != 0 ? wall2.position.y : wall2.position.z})');
+          debugPrint('🔍   Candidate $i: avgX=${avgX.toStringAsFixed(2)}, segment: (${wall1.position.x.toStringAsFixed(2)}, ${wall1.position.y != 0 ? wall1.position.y : wall1.position.z}) → (${wall2.position.x.toStringAsFixed(2)}, ${wall2.position.y != 0 ? wall2.position.y : wall2.position.z})');
         }
         
         // For large doors (3.37m), use left/right distribution based on door position
         if (parentWallLength >= 3.0) {
-          print('🔍 Large door detected (${parentWallLength.toStringAsFixed(2)}m), using left/right distribution');
+          debugPrint('🔍 Large door detected (${parentWallLength.toStringAsFixed(2)}m), using left/right distribution');
           
           // Find all doors with same parent wall length to determine distribution
           final similarDoors = <MeasurementPoint>[];
           
-          print('🔍 Searching for similar doors among ${allDoors.length} total doors');
+          debugPrint('🔍 Searching for similar doors among ${allDoors.length} total doors');
           
           for (final otherDoor in allDoors) {
             if (otherDoor.parentIdentifier != null) {
               final otherParentWall = _findWallById(otherDoor.parentIdentifier, actualWalls);
               if (otherParentWall != null) {
                 final otherParentLength = otherParentWall.dimensions?['width'] ?? 0.0;
-                print('🔍   Door ${otherDoor.label}: parent wall length = ${otherParentLength.toStringAsFixed(2)}m');
+                debugPrint('🔍   Door ${otherDoor.label}: parent wall length = ${otherParentLength.toStringAsFixed(2)}m');
                 if ((otherParentLength - parentWallLength).abs() <= 0.2) {
                   similarDoors.add(otherDoor);
-                  print('🔍   ✅ Added to similar doors list');
+                  debugPrint('🔍   ✅ Added to similar doors list');
                 }
           } else {
-                print('🔍   ⚠️ Door ${otherDoor.label}: parent wall not found');
+                debugPrint('🔍   ⚠️ Door ${otherDoor.label}: parent wall not found');
               }
             }
           }
@@ -1433,21 +1433,21 @@ class FloorPlanPainter extends CustomPainter {
           // Sort similar doors by X position (left to right)
           similarDoors.sort((a, b) => a.position.x.compareTo(b.position.x));
           
-          print('🔍 Similar doors (${parentWallLength.toStringAsFixed(2)}m) sorted by X:');
+          debugPrint('🔍 Similar doors (${parentWallLength.toStringAsFixed(2)}m) sorted by X:');
           for (int i = 0; i < similarDoors.length; i++) {
-            print('🔍   Door $i: ${similarDoors[i].label} at X=${similarDoors[i].position.x.toStringAsFixed(2)}');
+            debugPrint('🔍   Door $i: ${similarDoors[i].label} at X=${similarDoors[i].position.x.toStringAsFixed(2)}');
           }
           
-          print('🔍 Available candidates (sorted left to right):');
+          debugPrint('🔍 Available candidates (sorted left to right):');
           for (int i = 0; i < candidates.length; i++) {
             final candidate = candidates[i];
-            print('🔍   Candidate $i: avgX=${(candidate['avgX'] as double).toStringAsFixed(2)}');
+            debugPrint('🔍   Candidate $i: avgX=${(candidate['avgX'] as double).toStringAsFixed(2)}');
           }
           
           // Find this door's position in the sorted list
           final doorIndex = similarDoors.indexWhere((d) => d.id == door.id);
-          print('🔍 This door is at position $doorIndex in sorted list of ${similarDoors.length} doors');
-          print('🔍 Available candidates: ${candidates.length}');
+          debugPrint('🔍 This door is at position $doorIndex in sorted list of ${similarDoors.length} doors');
+          debugPrint('🔍 Available candidates: ${candidates.length}');
           
           if (doorIndex >= 0 && doorIndex < candidates.length) {
             // FIXED DISTRIBUTION LOGIC: Ensure proper left/right assignment
@@ -1461,30 +1461,30 @@ class FloorPlanPainter extends CustomPainter {
               // Smaller door (1.0m) should go to RIGHT side (candidate 1)
               if (doorWidth > 1.5) {
                 candidateIndex = 0; // LEFT side
-                print('🔍 🎯 Large door (${doorWidth.toStringAsFixed(1)}m) → LEFT side (candidate 0)');
+                debugPrint('🔍 🎯 Large door (${doorWidth.toStringAsFixed(1)}m) → LEFT side (candidate 0)');
               } else {
                 candidateIndex = 1; // RIGHT side
-                print('🔍 🎯 Small door (${doorWidth.toStringAsFixed(1)}m) → RIGHT side (candidate 1)');
+                debugPrint('🔍 🎯 Small door (${doorWidth.toStringAsFixed(1)}m) → RIGHT side (candidate 1)');
               }
             }
             
             final best = candidates[candidateIndex];
-            print('🔍 ✅ SMART DISTRIBUTION: Door $doorIndex → Candidate $candidateIndex');
-            print('🔍 ✅ Selected candidate $candidateIndex: avgX=${(best['avgX'] as double).toStringAsFixed(2)}');
+            debugPrint('🔍 ✅ SMART DISTRIBUTION: Door $doorIndex → Candidate $candidateIndex');
+            debugPrint('🔍 ✅ Selected candidate $candidateIndex: avgX=${(best['avgX'] as double).toStringAsFixed(2)}');
             
             // Verify this is the correct distribution
             final doorX = door.position.x;
             final candidateAvgX = best['avgX'] as double;
             final side = candidateAvgX < 0 ? 'LEFT' : 'RIGHT';
-            print('🔍 ✅ Door X=${doorX.toStringAsFixed(2)} → $side side (avgX=${candidateAvgX.toStringAsFixed(2)})');
+            debugPrint('🔍 ✅ Door X=${doorX.toStringAsFixed(2)} → $side side (avgX=${candidateAvgX.toStringAsFixed(2)})');
             
             return [best['wall1'] as MeasurementPoint, best['wall2'] as MeasurementPoint];
           } else {
-            print('🔍 ⚠️ Door index $doorIndex out of range, using fallback');
+            debugPrint('🔍 ⚠️ Door index $doorIndex out of range, using fallback');
           }
         } else {
           // For small doors (1.24m), use spatial proximity with room side consideration
-          print('🔍 Small door detected (${parentWallLength.toStringAsFixed(2)}m), using spatial proximity with side consideration');
+          debugPrint('🔍 Small door detected (${parentWallLength.toStringAsFixed(2)}m), using spatial proximity with side consideration');
           
           // Find all doors with same parent wall length to determine distribution
           final similarDoors = <MeasurementPoint>[];
@@ -1504,14 +1504,14 @@ class FloorPlanPainter extends CustomPainter {
           // Sort similar doors by X position (left to right)
           similarDoors.sort((a, b) => a.position.x.compareTo(b.position.x));
           
-          print('🔍 Similar small doors (${parentWallLength.toStringAsFixed(2)}m) sorted by X:');
+          debugPrint('🔍 Similar small doors (${parentWallLength.toStringAsFixed(2)}m) sorted by X:');
           for (int i = 0; i < similarDoors.length; i++) {
-            print('🔍   Door $i: ${similarDoors[i].label} at X=${similarDoors[i].position.x.toStringAsFixed(2)}');
+            debugPrint('🔍   Door $i: ${similarDoors[i].label} at X=${similarDoors[i].position.x.toStringAsFixed(2)}');
           }
           
           // Find this door's position in the sorted list
           final doorIndex = similarDoors.indexWhere((d) => d.id == door.id);
-          print('🔍 This door is at position $doorIndex in sorted list of ${similarDoors.length} doors');
+          debugPrint('🔍 This door is at position $doorIndex in sorted list of ${similarDoors.length} doors');
           
           if (doorIndex >= 0 && doorIndex < candidates.length) {
             // For small doors, use spatial distribution based on door position
@@ -1522,46 +1522,46 @@ class FloorPlanPainter extends CustomPainter {
               // Sort candidates by X position (left to right)
               candidates.sort((a, b) => (a['avgX'] as double).compareTo(b['avgX'] as double));
               
-              print('🔍 Available candidates (sorted left to right):');
+              debugPrint('🔍 Available candidates (sorted left to right):');
               for (int i = 0; i < candidates.length; i++) {
                 final candidate = candidates[i];
-                print('🔍   Candidate $i: avgX=${(candidate['avgX'] as double).toStringAsFixed(2)}');
+                debugPrint('🔍   Candidate $i: avgX=${(candidate['avgX'] as double).toStringAsFixed(2)}');
               }
               
               // Assign doors to candidates based on their spatial position
               // Leftmost door goes to leftmost candidate, rightmost door goes to rightmost candidate
               if (doorIndex == 0) {
                 candidateIndex = 0; // Leftmost door → leftmost candidate
-                print('🔍 🎯 Leftmost door → LEFT side (candidate 0)');
+                debugPrint('🔍 🎯 Leftmost door → LEFT side (candidate 0)');
               } else if (doorIndex == similarDoors.length - 1) {
                 candidateIndex = candidates.length - 1; // Rightmost door → rightmost candidate
-                print('🔍 🎯 Rightmost door → RIGHT side (candidate ${candidates.length - 1})');
+                debugPrint('🔍 🎯 Rightmost door → RIGHT side (candidate ${candidates.length - 1})');
               } else {
                 // Middle doors - distribute evenly
                 candidateIndex = (doorIndex * candidates.length / similarDoors.length).floor();
                 candidateIndex = candidateIndex.clamp(0, candidates.length - 1);
-                print('🔍 🎯 Middle door → Candidate $candidateIndex');
+                debugPrint('🔍 🎯 Middle door → Candidate $candidateIndex');
               }
             }
             
             final best = candidates[candidateIndex];
-            print('🔍 ✅ SPATIAL DISTRIBUTION: Door $doorIndex → Candidate $candidateIndex');
-            print('🔍 ✅ Selected candidate $candidateIndex: avgX=${(best['avgX'] as double).toStringAsFixed(2)}');
+            debugPrint('🔍 ✅ SPATIAL DISTRIBUTION: Door $doorIndex → Candidate $candidateIndex');
+            debugPrint('🔍 ✅ Selected candidate $candidateIndex: avgX=${(best['avgX'] as double).toStringAsFixed(2)}');
             
             // Verify this is the correct distribution
             final doorX = door.position.x;
             final candidateAvgX = best['avgX'] as double;
             final side = candidateAvgX < 0 ? 'LEFT' : 'RIGHT';
-            print('🔍 ✅ Door X=${doorX.toStringAsFixed(2)} → $side side (avgX=${candidateAvgX.toStringAsFixed(2)})');
+            debugPrint('🔍 ✅ Door X=${doorX.toStringAsFixed(2)} → $side side (avgX=${candidateAvgX.toStringAsFixed(2)})');
             
             return [best['wall1'] as MeasurementPoint, best['wall2'] as MeasurementPoint];
           } else {
-            print('🔍 ⚠️ Door index $doorIndex out of range, using fallback');
+            debugPrint('🔍 ⚠️ Door index $doorIndex out of range, using fallback');
           }
         }
         
         // Fallback: use closest X position (only if smart distribution didn't already return)
-        print('🔍 Using fallback: closest X position');
+        debugPrint('🔍 Using fallback: closest X position');
         candidates.sort((a, b) {
           final distA = (doorX - (a['avgX'] as double)).abs();
           final distB = (doorX - (b['avgX'] as double)).abs();
@@ -1580,19 +1580,19 @@ class FloorPlanPainter extends CustomPainter {
       final bx2 = (best['wall2'] as MeasurementPoint).position.x;
       final by2 = (best['wall2'] as MeasurementPoint).position.y != 0 ? (best['wall2'] as MeasurementPoint).position.y : (best['wall2'] as MeasurementPoint).position.z;
       
-      print('🔍 ✅ FALLBACK MATCH: Segment $bestIndex: (${bx1.toStringAsFixed(2)}, ${by1.toStringAsFixed(2)}) → (${bx2.toStringAsFixed(2)}, ${by2.toStringAsFixed(2)})');
-      print('      Score: ${(best['combinedScore'] as double).toStringAsFixed(2)} (${candidates.length} candidates)');
-      print('      Door X: ${door.position.x.toStringAsFixed(2)}, Segment avgX: ${((bx1 + bx2) / 2).toStringAsFixed(2)}');
+      debugPrint('🔍 ✅ FALLBACK MATCH: Segment $bestIndex: (${bx1.toStringAsFixed(2)}, ${by1.toStringAsFixed(2)}) → (${bx2.toStringAsFixed(2)}, ${by2.toStringAsFixed(2)})');
+      debugPrint('      Score: ${(best['combinedScore'] as double).toStringAsFixed(2)} (${candidates.length} candidates)');
+      debugPrint('      Door X: ${door.position.x.toStringAsFixed(2)}, Segment avgX: ${((bx1 + bx2) / 2).toStringAsFixed(2)}');
       
       // Determine which side of the room based on X position
       final segmentAvgX = (bx1 + bx2) / 2;
       final side = segmentAvgX < 0 ? 'LEFT' : 'RIGHT';
-      print('      🎯 Door placed on $side side of room (fallback)');
+      debugPrint('      🎯 Door placed on $side side of room (fallback)');
       
       return [best['wall1'] as MeasurementPoint, best['wall2'] as MeasurementPoint];
     }
     
-    print('⚠️ No matching segment found by dimensions');
+    debugPrint('⚠️ No matching segment found by dimensions');
     return null;
   }
 
@@ -1618,7 +1618,7 @@ class FloorPlanPainter extends CustomPainter {
   /// 
   /// Returns: Screen coordinates (Offset) for rendering the door icon
   Offset _calculateDoorPositionOnWall(MeasurementPoint door, List<MeasurementPoint> wallSegment, MeasurementPoint parentWall) {
-    print('🎯 === DOT PRODUCT POSITIONING CALCULATION ===');
+    debugPrint('🎯 === DOT PRODUCT POSITIONING CALCULATION ===');
     
     // STEP A: Calculate offset vector from wall center to door center
     // Convert door position to match floor polygon coordinate system (use Y instead of Z)
@@ -1628,9 +1628,9 @@ class FloorPlanPainter extends CustomPainter {
     final offsetX = door.position.x - parentWall.position.x;
     final offsetY = doorY - parentWallY;
     
-    print('   Door position: (${door.position.x.toStringAsFixed(3)}, ${doorY.toStringAsFixed(3)})');
-    print('   Parent wall position: (${parentWall.position.x.toStringAsFixed(3)}, ${parentWallY.toStringAsFixed(3)})');
-    print('   Offset vector: (${offsetX.toStringAsFixed(3)}, ${offsetY.toStringAsFixed(3)})');
+    debugPrint('   Door position: (${door.position.x.toStringAsFixed(3)}, ${doorY.toStringAsFixed(3)})');
+    debugPrint('   Parent wall position: (${parentWall.position.x.toStringAsFixed(3)}, ${parentWallY.toStringAsFixed(3)})');
+    debugPrint('   Offset vector: (${offsetX.toStringAsFixed(3)}, ${offsetY.toStringAsFixed(3)})');
     
     // STEP B: Determine the wall's orientation vector from parent wall transform
     // Extract rotation from parent wall's transform matrix
@@ -1651,20 +1651,20 @@ class FloorPlanPainter extends CustomPainter {
       }
     }
     
-    print('   Wall vector (normalized): (${wallVectorX.toStringAsFixed(3)}, ${wallVectorZ.toStringAsFixed(3)})');
+    debugPrint('   Wall vector (normalized): (${wallVectorX.toStringAsFixed(3)}, ${wallVectorZ.toStringAsFixed(3)})');
     
     // STEP C: Use dot product to find distance along the wall
     final distanceAlongWall = (offsetX * wallVectorX) + (offsetY * wallVectorZ);
-    print('   Distance along wall (dot product): ${distanceAlongWall.toStringAsFixed(3)}m');
+    debugPrint('   Distance along wall (dot product): ${distanceAlongWall.toStringAsFixed(3)}m');
     
     // Get parent wall dimensions
     final parentWallLength = parentWall.dimensions?['width'] ?? 1.0;
     final parentWallHalfLength = parentWallLength / 2.0;
-    print('   Parent wall length: ${parentWallLength.toStringAsFixed(2)}m, half-length: ${parentWallHalfLength.toStringAsFixed(2)}m');
+    debugPrint('   Parent wall length: ${parentWallLength.toStringAsFixed(2)}m, half-length: ${parentWallHalfLength.toStringAsFixed(2)}m');
     
     // Calculate position as percentage along wall
     final normalizedPosition = parentWallHalfLength > 0 ? distanceAlongWall / parentWallHalfLength : 0.0;
-    print('   Normalized position along wall: ${normalizedPosition.toStringAsFixed(3)} (${(normalizedPosition * 100).toStringAsFixed(1)}%)');
+    debugPrint('   Normalized position along wall: ${normalizedPosition.toStringAsFixed(3)} (${(normalizedPosition * 100).toStringAsFixed(1)}%)');
     
     // STEP D: Extract floor polygon segment positions
     // Floor polygon walls use Y coordinates, not Z coordinates
@@ -1679,7 +1679,7 @@ class FloorPlanPainter extends CustomPainter {
       wallSegment[1].position.y  // Always use Y for floor polygon
     );
     
-    print('   Floor segment: (${wall1Pos2D.x.toStringAsFixed(2)}, ${wall1Pos2D.z.toStringAsFixed(2)}) → (${wall2Pos2D.x.toStringAsFixed(2)}, ${wall2Pos2D.z.toStringAsFixed(2)})');
+    debugPrint('   Floor segment: (${wall1Pos2D.x.toStringAsFixed(2)}, ${wall1Pos2D.z.toStringAsFixed(2)}) → (${wall2Pos2D.x.toStringAsFixed(2)}, ${wall2Pos2D.z.toStringAsFixed(2)})');
     
     // Calculate segment center and vector
     final segmentCenterX = (wall1Pos2D.x + wall2Pos2D.x) / 2.0;
@@ -1693,9 +1693,9 @@ class FloorPlanPainter extends CustomPainter {
     final segmentUnitX = segmentLength > 0.001 ? segmentVectorX / segmentLength : 0.0;
     final segmentUnitZ = segmentLength > 0.001 ? segmentVectorZ / segmentLength : 1.0;
     
-    print('   Segment center: (${segmentCenterX.toStringAsFixed(2)}, ${segmentCenterZ.toStringAsFixed(2)})');
-    print('   Segment length: ${segmentLength.toStringAsFixed(2)}m, half-length: ${segmentHalfLength.toStringAsFixed(2)}m');
-    print('   Segment unit vector: (${segmentUnitX.toStringAsFixed(3)}, ${segmentUnitZ.toStringAsFixed(3)})');
+    debugPrint('   Segment center: (${segmentCenterX.toStringAsFixed(2)}, ${segmentCenterZ.toStringAsFixed(2)})');
+    debugPrint('   Segment length: ${segmentLength.toStringAsFixed(2)}m, half-length: ${segmentHalfLength.toStringAsFixed(2)}m');
+    debugPrint('   Segment unit vector: (${segmentUnitX.toStringAsFixed(3)}, ${segmentUnitZ.toStringAsFixed(3)})');
     
     // Apply the distance along the floor segment
     // Scale by the ratio to maintain proportions
@@ -1712,8 +1712,8 @@ class FloorPlanPainter extends CustomPainter {
     final finalX = segmentCenterX + (-scaledDistance * segmentUnitX);
     final finalY = segmentCenterZ + (-scaledDistance * segmentUnitZ);
     
-    print('   Scaled distance: ${scaledDistance.toStringAsFixed(3)}m');
-    print('   🎯 Final door position on floor segment: (${finalX.toStringAsFixed(2)}, ${finalY.toStringAsFixed(2)})');
+    debugPrint('   Scaled distance: ${scaledDistance.toStringAsFixed(3)}m');
+    debugPrint('   🎯 Final door position on floor segment: (${finalX.toStringAsFixed(2)}, ${finalY.toStringAsFixed(2)})');
     
     // Convert to screen coordinates using consistent coordinate system
     final doorPosition = Offset(
@@ -1721,9 +1721,9 @@ class FloorPlanPainter extends CustomPainter {
       finalY * _pixelsPerMeter * scale,
     );
     
-    print('   🎯 Final screen position: (${doorPosition.dx.toStringAsFixed(2)}, ${doorPosition.dy.toStringAsFixed(2)})');
-    print('🔒 Door positioned using DOT PRODUCT projection');
-    print('🎯 === END DOT PRODUCT POSITIONING ===');
+    debugPrint('   🎯 Final screen position: (${doorPosition.dx.toStringAsFixed(2)}, ${doorPosition.dy.toStringAsFixed(2)})');
+    debugPrint('🔒 Door positioned using DOT PRODUCT projection');
+    debugPrint('🎯 === END DOT PRODUCT POSITIONING ===');
     
     return doorPosition;
   }
@@ -1740,11 +1740,11 @@ class FloorPlanPainter extends CustomPainter {
     final wallVector = end - start;
     final angleRadians = math.atan2(wallVector.dy, wallVector.dx);
     
-    print('🧭 Wall segment direction:');
-    print('   📐 Start: (${start.dx.toStringAsFixed(2)}, ${start.dy.toStringAsFixed(2)})');
-    print('   📐 End: (${end.dx.toStringAsFixed(2)}, ${end.dy.toStringAsFixed(2)})');
-    print('   📐 Vector: (${wallVector.dx.toStringAsFixed(2)}, ${wallVector.dy.toStringAsFixed(2)})');
-    print('   📐 Angle: ${angleRadians.toStringAsFixed(3)} rad (${(angleRadians * 180 / math.pi).toStringAsFixed(1)}°)');
+    debugPrint('🧭 Wall segment direction:');
+    debugPrint('   📐 Start: (${start.dx.toStringAsFixed(2)}, ${start.dy.toStringAsFixed(2)})');
+    debugPrint('   📐 End: (${end.dx.toStringAsFixed(2)}, ${end.dy.toStringAsFixed(2)})');
+    debugPrint('   📐 Vector: (${wallVector.dx.toStringAsFixed(2)}, ${wallVector.dy.toStringAsFixed(2)})');
+    debugPrint('   📐 Angle: ${angleRadians.toStringAsFixed(3)} rad (${(angleRadians * 180 / math.pi).toStringAsFixed(1)}°)');
     
     return angleRadians;
   }
@@ -1843,9 +1843,9 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Draw door on its parent wall using comprehensive matching algorithm
   void _drawDoorOnParentWall(Canvas canvas, MeasurementPoint door, MeasurementPoint parentWall, List<MeasurementPoint> walls, List<MeasurementPoint> allDoors) {
-    print('🔗 Drawing door ${door.label} on parent wall ${parentWall.id.substring(0, 8)}...');
-    print('🔗 Door position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
-    print('🔗 Door angle: ${_extractDoorAngle(door).toStringAsFixed(1)}°');
+    debugPrint('🔗 Drawing door ${door.label} on parent wall ${parentWall.id.substring(0, 8)}...');
+    debugPrint('🔗 Door position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+    debugPrint('🔗 Door angle: ${_extractDoorAngle(door).toStringAsFixed(1)}°');
     
     // Use comprehensive dynamic matching algorithm
     final matchResult = _findBestWallForDoor(door, walls, allDoors);
@@ -1859,15 +1859,15 @@ class FloorPlanPainter extends CustomPainter {
       // Convert wall angle from radians to degrees
       final wallDirectionDegrees = bestAngle * 180 / math.pi;
       
-      print('🔗 ✅ Door ${door.label} matched with wall ${bestWall.id.substring(0, 8)}');
-      print('🔗 Match score: ${score.toStringAsFixed(2)}');
-      print('🔗 Final position: (${bestPosition.dx.toStringAsFixed(2)}, ${bestPosition.dy.toStringAsFixed(2)})');
-      print('🔗 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}° (${bestAngle.toStringAsFixed(3)} rad)');
+      debugPrint('🔗 ✅ Door ${door.label} matched with wall ${bestWall.id.substring(0, 8)}');
+      debugPrint('🔗 Match score: ${score.toStringAsFixed(2)}');
+      debugPrint('🔗 Final position: (${bestPosition.dx.toStringAsFixed(2)}, ${bestPosition.dy.toStringAsFixed(2)})');
+      debugPrint('🔗 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}° (${bestAngle.toStringAsFixed(3)} rad)');
       
       // Draw door with dynamic positioning and orientation
       _drawDoorOnWall(canvas, bestPosition, bestAngle, door);
           } else {
-      print('🔗 ⚠️ No suitable wall found, using fallback positioning');
+      debugPrint('🔗 ⚠️ No suitable wall found, using fallback positioning');
       // Fallback to original method
       final doorScreenPos = _toScreenCoordinates(door.position, pointType: door.type, metadata: door.metadata);
       _drawOrientedDoor(canvas, doorScreenPos, door, 0.0);
@@ -1877,10 +1877,10 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Dynamic Door Rendering with Wall Alignment
   void _drawDoorOnWall(Canvas canvas, Offset position, double wallAngleRadians, MeasurementPoint door) {
-    print('🎨 === DRAWING DOOR ON WALL ===');
-    print('🎨 Door: ${door.label}');
-    print('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
-    print('🎨 Wall angle: ${(wallAngleRadians * 180 / math.pi).toStringAsFixed(1)}° (${wallAngleRadians.toStringAsFixed(3)} rad)');
+    debugPrint('🎨 === DRAWING DOOR ON WALL ===');
+    debugPrint('🎨 Door: ${door.label}');
+    debugPrint('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
+    debugPrint('🎨 Wall angle: ${(wallAngleRadians * 180 / math.pi).toStringAsFixed(1)}° (${wallAngleRadians.toStringAsFixed(3)} rad)');
     
     canvas.save();
     canvas.translate(position.dx, position.dy);
@@ -1891,7 +1891,7 @@ class FloorPlanPainter extends CustomPainter {
     
     // Debug: Log the actual rotation being applied
     final angleDegrees = wallAngleRadians * 180 / math.pi;
-    print('🎨 🔧 Wall angle: ${angleDegrees.toStringAsFixed(1)}°, Applying rotation: ${(angleDegrees + 90).toStringAsFixed(1)}° to door');
+    debugPrint('🎨 🔧 Wall angle: ${angleDegrees.toStringAsFixed(1)}°, Applying rotation: ${(angleDegrees + 90).toStringAsFixed(1)}° to door');
     
     // Get door dimensions
     final doorWidth = door.dimensions?['width'] ?? 0.8;
@@ -1935,19 +1935,19 @@ class FloorPlanPainter extends CustomPainter {
     // Draw door dimension label
     _drawDoorDimensionLabel(canvas, door, position);
     
-    print('🎨 ✅ Door ${door.label} drawn successfully');
+    debugPrint('🎨 ✅ Door ${door.label} drawn successfully');
   }
 
   /// Draw door oriented to match wall direction
   void _drawOrientedDoor(Canvas canvas, Offset position, MeasurementPoint door, double wallDirectionDegrees) {
-    print('🎨 === DRAWING ORIENTED DOOR ===');
-    print('🎨 Drawing oriented door: ${door.label}');
-    print('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
-    print('🎨 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}°');
+    debugPrint('🎨 === DRAWING ORIENTED DOOR ===');
+    debugPrint('🎨 Drawing oriented door: ${door.label}');
+    debugPrint('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
+    debugPrint('🎨 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}°');
     
     // Check if position is valid
     if (!position.dx.isFinite || !position.dy.isFinite) {
-      print('🎨 ❌ Invalid door position: $position');
+      debugPrint('🎨 ❌ Invalid door position: $position');
       return;
     }
     
@@ -1966,11 +1966,11 @@ class FloorPlanPainter extends CustomPainter {
     final isOpen = door.metadata?['isOpen'] as bool?;
     Color doorColor;
     if (isOpen == true) {
-      doorColor = Colors.green.withOpacity(0.7);
+      doorColor = Colors.green.withValues(alpha: 0.7);
     } else if (isOpen == false) {
-      doorColor = Colors.red.withOpacity(0.7);
+      doorColor = Colors.red.withValues(alpha: 0.7);
     } else {
-      doorColor = Colors.brown.withOpacity(0.7);
+      doorColor = Colors.brown.withValues(alpha: 0.7);
     }
     
     canvas.save();
@@ -2007,9 +2007,9 @@ class FloorPlanPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawCircle(handlePosition, 2 * scale, handlePaint);
     
-    print('🎨 ✅ Door ${door.label} drawn successfully at (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
-    print('🎨 Door dimensions: ${doorWidth.toStringAsFixed(2)} x ${doorHeight.toStringAsFixed(2)}');
-    print('🎨 Door color: $doorColor');
+    debugPrint('🎨 ✅ Door ${door.label} drawn successfully at (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
+    debugPrint('🎨 Door dimensions: ${doorWidth.toStringAsFixed(2)} x ${doorHeight.toStringAsFixed(2)}');
+    debugPrint('🎨 Door color: $doorColor');
     
     canvas.restore();
     
@@ -2018,8 +2018,8 @@ class FloorPlanPainter extends CustomPainter {
       _drawDoorLabel(canvas, position, door);
     }
     
-    print('🎨 ✅ Door drawing completed successfully');
-    print('🎨 === END DRAWING ORIENTED DOOR ===');
+    debugPrint('🎨 ✅ Door drawing completed successfully');
+    debugPrint('🎨 === END DRAWING ORIENTED DOOR ===');
   }
 
 
@@ -2049,25 +2049,25 @@ class FloorPlanPainter extends CustomPainter {
 
 
   void _drawDoorWithWallBreak(Canvas canvas, MeasurementPoint door, List<MeasurementPoint> walls) {
-    print('🚪 === FALLBACK: DRAWING DOOR WITH WALL BREAK ===');
-    print('🚪 Door: ${door.label}');
-    print('🚪 Door position: (${door.position.x.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
-    print('🚪 Available walls: ${walls.length}');
-    print('🚪 ⚠️ Using fallback door drawing method');
+    debugPrint('🚪 === FALLBACK: DRAWING DOOR WITH WALL BREAK ===');
+    debugPrint('🚪 Door: ${door.label}');
+    debugPrint('🚪 Door position: (${door.position.x.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+    debugPrint('🚪 Available walls: ${walls.length}');
+    debugPrint('🚪 ⚠️ Using fallback door drawing method');
     
-    print('🚪 FloorPlanWidget: Drawing door ${door.label} - SIMPLIFIED APPROACH');
-    print('   📍 Original 3D: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+    debugPrint('🚪 FloorPlanWidget: Drawing door ${door.label} - SIMPLIFIED APPROACH');
+    debugPrint('   📍 Original 3D: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
     
     // Convert door position to screen coordinates
     final doorScreenPos = _toScreenCoordinates(door.position, pointType: door.type, metadata: door.metadata);
-    print('   📍 Screen 2D: (${doorScreenPos.dx.toStringAsFixed(2)}, ${doorScreenPos.dy.toStringAsFixed(2)})');
+    debugPrint('   📍 Screen 2D: (${doorScreenPos.dx.toStringAsFixed(2)}, ${doorScreenPos.dy.toStringAsFixed(2)})');
     
     // Find the wall segment that's actually closest to the door's original position
     double minDistance = double.infinity;
     Offset? bestWallProjection;
     int bestWallIndex = -1;
     
-    print('🚪 FloorPlanWidget: Door ${door.label} - Finding closest wall segment');
+    debugPrint('🚪 FloorPlanWidget: Door ${door.label} - Finding closest wall segment');
     
     for (int i = 0; i < walls.length; i++) {
       final wall1 = walls[i];
@@ -2079,7 +2079,7 @@ class FloorPlanPainter extends CustomPainter {
       // Calculate distance from door to wall segment (not projection)
       final distanceToWall = _distanceToLineSegment(doorScreenPos, wall1Screen, wall2Screen);
       
-      print('🚪 FloorPlanWidget: Wall $i: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)}) to (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)}) - distance ${distanceToWall.toStringAsFixed(2)}px');
+      debugPrint('🚪 FloorPlanWidget: Wall $i: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)}) to (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)}) - distance ${distanceToWall.toStringAsFixed(2)}px');
       
       if (distanceToWall < minDistance) {
         minDistance = distanceToWall;
@@ -2095,14 +2095,14 @@ class FloorPlanPainter extends CustomPainter {
       }
     }
     
-    print('🚪 FloorPlanWidget: Best wall segment: $bestWallIndex, distance: ${minDistance.toStringAsFixed(2)}px');
+    debugPrint('🚪 FloorPlanWidget: Best wall segment: $bestWallIndex, distance: ${minDistance.toStringAsFixed(2)}px');
     
     // Additional debugging for Door 3 specifically
     if (door.label?.contains('Door 3') == true) {
-      print('🚪 DOOR 3 DEBUG:');
-      print('   📍 Door 3 original position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
-      print('   📍 Door 3 screen position: (${doorScreenPos.dx.toStringAsFixed(2)}, ${doorScreenPos.dy.toStringAsFixed(2)})');
-      print('   🧱 Door 3 placed on Wall $bestWallIndex');
+      debugPrint('🚪 DOOR 3 DEBUG:');
+      debugPrint('   📍 Door 3 original position: (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('   📍 Door 3 screen position: (${doorScreenPos.dx.toStringAsFixed(2)}, ${doorScreenPos.dy.toStringAsFixed(2)})');
+      debugPrint('   🧱 Door 3 placed on Wall $bestWallIndex');
       
       if (bestWallIndex >= 0 && bestWallIndex < walls.length) {
         final wall1 = walls[bestWallIndex];
@@ -2114,49 +2114,49 @@ class FloorPlanPainter extends CustomPainter {
         final wallAngle = math.atan2(wall2Screen.dy - wall1Screen.dy, wall2Screen.dx - wall1Screen.dx) * 180 / math.pi;
         final normalizedWallAngle = (wallAngle + 360) % 360;
         
-        print('   🧱 Wall $bestWallIndex coordinates:');
-        print('   🧱   Wall1: (${wall1.position.x.toStringAsFixed(2)}, ${wall1.position.y.toStringAsFixed(2)}, ${wall1.position.z.toStringAsFixed(2)}) -> Screen: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)})');
-        print('   🧱   Wall2: (${wall2.position.x.toStringAsFixed(2)}, ${wall2.position.y.toStringAsFixed(2)}, ${wall2.position.z.toStringAsFixed(2)}) -> Screen: (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)})');
-        print('   🧱   Wall angle: ${wallAngle.toStringAsFixed(1)}°, Normalized: ${normalizedWallAngle.toStringAsFixed(1)}°');
+        debugPrint('   🧱 Wall $bestWallIndex coordinates:');
+        debugPrint('   🧱   Wall1: (${wall1.position.x.toStringAsFixed(2)}, ${wall1.position.y.toStringAsFixed(2)}, ${wall1.position.z.toStringAsFixed(2)}) -> Screen: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)})');
+        debugPrint('   🧱   Wall2: (${wall2.position.x.toStringAsFixed(2)}, ${wall2.position.y.toStringAsFixed(2)}, ${wall2.position.z.toStringAsFixed(2)}) -> Screen: (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)})');
+        debugPrint('   🧱   Wall angle: ${wallAngle.toStringAsFixed(1)}°, Normalized: ${normalizedWallAngle.toStringAsFixed(1)}°');
       }
     }
     
     // Check if the projected position is reasonable (not too far from original)
     if (bestWallProjection != null) {
       final distanceFromOriginal = (doorScreenPos - bestWallProjection).distance;
-      print('🚪 FloorPlanWidget: Distance from original door position: ${distanceFromOriginal.toStringAsFixed(2)}px');
+      debugPrint('🚪 FloorPlanWidget: Distance from original door position: ${distanceFromOriginal.toStringAsFixed(2)}px');
       
       // If door is reasonably close to a wall AND projection is not too far from original
       if (minDistance < 100 * scale && distanceFromOriginal < 150 * scale) {
-        print('🚪 FloorPlanWidget: ✅ Using wall projection at (${bestWallProjection.dx.toStringAsFixed(2)}, ${bestWallProjection.dy.toStringAsFixed(2)})');
+        debugPrint('🚪 FloorPlanWidget: ✅ Using wall projection at (${bestWallProjection.dx.toStringAsFixed(2)}, ${bestWallProjection.dy.toStringAsFixed(2)})');
         _drawDoorAlignedWithWall(canvas, bestWallProjection, 20 * scale, 6 * scale, door, walls);
       } else {
-        print('🚪 FloorPlanWidget: ⚠️ Projection too far from original (${distanceFromOriginal.toStringAsFixed(2)}px) or door too far from walls (${minDistance.toStringAsFixed(2)}px), using original position');
+        debugPrint('🚪 FloorPlanWidget: ⚠️ Projection too far from original (${distanceFromOriginal.toStringAsFixed(2)}px) or door too far from walls (${minDistance.toStringAsFixed(2)}px), using original position');
         _drawDoorAtOriginalPosition(canvas, doorScreenPos, door);
       }
     } else {
-      print('🚪 FloorPlanWidget: ⚠️ No wall projection found, using original position');
+      debugPrint('🚪 FloorPlanWidget: ⚠️ No wall projection found, using original position');
       _drawDoorAtOriginalPosition(canvas, doorScreenPos, door);
     }
   }
 
   void _drawDoorAlignedWithWall(Canvas canvas, Offset position, double width, double height, MeasurementPoint door, List<MeasurementPoint> walls) {
     // Draw door aligned with the wall it's on (no diagonal rotation)
-    print('🚪 FloorPlanWidget: Drawing wall-aligned door: ${door.label}');
+    debugPrint('🚪 FloorPlanWidget: Drawing wall-aligned door: ${door.label}');
     
     // Find the wall orientation at this position
     final wallOrientation = _getWallOrientationAtPosition(position, walls);
-    print('🚪 FloorPlanWidget: Wall orientation at door position: $wallOrientation');
+    debugPrint('🚪 FloorPlanWidget: Wall orientation at door position: $wallOrientation');
     
     // Determine door color based on state (more visible colors)
     final isOpen = door.metadata?['isOpen'] as bool?;
     Color doorColor;
     if (isOpen == true) {
-      doorColor = Colors.green.withOpacity(0.8); // More visible green for open doors
+      doorColor = Colors.green.withValues(alpha: 0.8); // More visible green for open doors
     } else if (isOpen == false) {
-      doorColor = Colors.red.withOpacity(0.8); // More visible red for closed doors
+      doorColor = Colors.red.withValues(alpha: 0.8); // More visible red for closed doors
     } else {
-      doorColor = Colors.orange.withOpacity(0.8); // Orange for unknown state
+      doorColor = Colors.orange.withValues(alpha: 0.8); // Orange for unknown state
     }
     
     // Draw door rectangle aligned with wall orientation
@@ -2220,7 +2220,7 @@ class FloorPlanPainter extends CustomPainter {
 
   void _drawDoorAtOriginalPosition(Canvas canvas, Offset position, MeasurementPoint door) {
     // Draw door at its original position (fallback when wall projection fails)
-    print('🚪 FloorPlanWidget: Drawing door at original position (FALLBACK): ${door.label}');
+    debugPrint('🚪 FloorPlanWidget: Drawing door at original position (FALLBACK): ${door.label}');
     
     // Calculate door dimensions from RoomPlan data
     double doorWidth = 25 * scale; // Slightly larger for visibility
@@ -2237,11 +2237,11 @@ class FloorPlanPainter extends CustomPainter {
     final isOpen = door.metadata?['isOpen'] as bool?;
     Color doorColor;
     if (isOpen == true) {
-      doorColor = Colors.green.withOpacity(0.8); // More visible green for open doors
+      doorColor = Colors.green.withValues(alpha: 0.8); // More visible green for open doors
     } else if (isOpen == false) {
-      doorColor = Colors.red.withOpacity(0.8); // More visible red for closed doors
+      doorColor = Colors.red.withValues(alpha: 0.8); // More visible red for closed doors
     } else {
-      doorColor = Colors.orange.withOpacity(0.8); // Orange for unknown state (more visible)
+      doorColor = Colors.orange.withValues(alpha: 0.8); // Orange for unknown state (more visible)
     }
     
     // Draw door as a simple rectangle
@@ -2308,22 +2308,22 @@ class FloorPlanPainter extends CustomPainter {
         final actualAngle = math.atan2(wall2Pos.dy - wall1Pos.dy, wall2Pos.dx - wall1Pos.dx) * 180 / math.pi;
         final normalizedAngle = (actualAngle + 360) % 360;
         
-        print('🧭 Wall $i orientation analysis:');
-        print('   📐 DeltaX: ${deltaX.toStringAsFixed(2)}, DeltaY: ${deltaY.toStringAsFixed(2)}');
-        print('   📐 Actual angle: ${actualAngle.toStringAsFixed(1)}°, Normalized: ${normalizedAngle.toStringAsFixed(1)}°');
-        print('   📐 Wall segment: (${wall1Pos.dx.toStringAsFixed(2)}, ${wall1Pos.dy.toStringAsFixed(2)}) to (${wall2Pos.dx.toStringAsFixed(2)}, ${wall2Pos.dy.toStringAsFixed(2)})');
+        debugPrint('🧭 Wall $i orientation analysis:');
+        debugPrint('   📐 DeltaX: ${deltaX.toStringAsFixed(2)}, DeltaY: ${deltaY.toStringAsFixed(2)}');
+        debugPrint('   📐 Actual angle: ${actualAngle.toStringAsFixed(1)}°, Normalized: ${normalizedAngle.toStringAsFixed(1)}°');
+        debugPrint('   📐 Wall segment: (${wall1Pos.dx.toStringAsFixed(2)}, ${wall1Pos.dy.toStringAsFixed(2)}) to (${wall2Pos.dx.toStringAsFixed(2)}, ${wall2Pos.dy.toStringAsFixed(2)})');
         
         if (deltaX > deltaY) {
           orientation = 'horizontal';
-          print('   🧭 Determined as: HORIZONTAL');
+          debugPrint('   🧭 Determined as: HORIZONTAL');
         } else {
           orientation = 'vertical';
-          print('   🧭 Determined as: VERTICAL');
+          debugPrint('   🧭 Determined as: VERTICAL');
         }
       }
     }
     
-    print('🧭 Closest wall to position: Wall $closestWallIndex, orientation: $orientation');
+    debugPrint('🧭 Closest wall to position: Wall $closestWallIndex, orientation: $orientation');
     return orientation;
   }
 
@@ -2340,7 +2340,7 @@ class FloorPlanPainter extends CustomPainter {
           color: Colors.black87,
           fontSize: 9 * scale,
           fontWeight: FontWeight.w600,
-          backgroundColor: Colors.white.withOpacity(0.9),
+          backgroundColor: Colors.white.withValues(alpha: 0.9),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -2358,7 +2358,7 @@ class FloorPlanPainter extends CustomPainter {
     );
     
     final backgroundPaint = Paint()
-      ..color = Colors.white.withOpacity(0.9)
+      ..color = Colors.white.withValues(alpha: 0.9)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(textRect, Radius.circular(3 * scale)),
@@ -2404,7 +2404,7 @@ class FloorPlanPainter extends CustomPainter {
       // Use same matching algorithm as doors
       _drawWindowOnParentWallWithMatching(canvas, window, parentWall, room.walls);
     } else {
-      print('🪟 ❌ No parent wall found for window ${window.label}');
+      debugPrint('🪟 ❌ No parent wall found for window ${window.label}');
       // Fallback to old method
       final wallPosition = _findBestWallPositionForDoor(window, room.walls);
       final position = _toScreenCoordinates(wallPosition, pointType: MeasurementType.window);
@@ -2425,11 +2425,11 @@ class FloorPlanPainter extends CustomPainter {
   
   /// Draw window with matching algorithm (same as doors)
   void _drawWindowOnParentWallWithMatching(Canvas canvas, MeasurementPoint window, MeasurementPoint parentWall, List<MeasurementPoint> walls) {
-    print('🪟 === DRAWING WINDOW ON PARENT WALL ===');
-    print('🪟 Window: ${window.label}');
-    print('🪟 Window position: (${window.position.x.toStringAsFixed(2)}, ${window.position.y.toStringAsFixed(2)}, ${window.position.z.toStringAsFixed(2)})');
-    print('🪟 Parent wall: ${parentWall.id.substring(0, 8)}');
-    print('🪟 Window dimensions: ${window.dimensions}');
+    debugPrint('🪟 === DRAWING WINDOW ON PARENT WALL ===');
+    debugPrint('🪟 Window: ${window.label}');
+    debugPrint('🪟 Window position: (${window.position.x.toStringAsFixed(2)}, ${window.position.y.toStringAsFixed(2)}, ${window.position.z.toStringAsFixed(2)})');
+    debugPrint('🪟 Parent wall: ${parentWall.id.substring(0, 8)}');
+    debugPrint('🪟 Window dimensions: ${window.dimensions}');
     
     // Use same matching algorithm as doors
     final matchResult = _findBestWallForDoor(window, walls, []);
@@ -2443,15 +2443,15 @@ class FloorPlanPainter extends CustomPainter {
       // Convert wall angle from radians to degrees
       final wallDirectionDegrees = bestAngle * 180 / math.pi;
       
-      print('🪟 ✅ Window ${window.label} matched with wall ${bestWall.id.substring(0, 8)}');
-      print('🪟 📊 Match score: ${score.toStringAsFixed(2)}');
-      print('🪟 📍 Final position: (${bestPosition.dx.toStringAsFixed(2)}, ${bestPosition.dy.toStringAsFixed(2)})');
-      print('🪟 📐 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}° (${bestAngle.toStringAsFixed(3)} rad)');
+      debugPrint('🪟 ✅ Window ${window.label} matched with wall ${bestWall.id.substring(0, 8)}');
+      debugPrint('🪟 📊 Match score: ${score.toStringAsFixed(2)}');
+      debugPrint('🪟 📍 Final position: (${bestPosition.dx.toStringAsFixed(2)}, ${bestPosition.dy.toStringAsFixed(2)})');
+      debugPrint('🪟 📐 Wall direction: ${wallDirectionDegrees.toStringAsFixed(1)}° (${bestAngle.toStringAsFixed(3)} rad)');
       
       // Draw window with same positioning and orientation as doors
       _drawWindowOnWall(canvas, bestPosition, bestAngle, window);
     } else {
-      print('🪟 ⚠️ No suitable wall found, using fallback positioning');
+      debugPrint('🪟 ⚠️ No suitable wall found, using fallback positioning');
       final windowScreenPos = _toScreenCoordinates(window.position, pointType: window.type, metadata: window.metadata);
       
       // Calculate window dimensions
@@ -2471,10 +2471,10 @@ class FloorPlanPainter extends CustomPainter {
   
   /// Draw window on wall with proper rotation (same as doors)
   void _drawWindowOnWall(Canvas canvas, Offset position, double wallAngleRadians, MeasurementPoint window) {
-    print('🎨 === DRAWING WINDOW ON WALL ===');
-    print('🎨 Window: ${window.label}');
-    print('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
-    print('🎨 Wall angle: ${(wallAngleRadians * 180 / math.pi).toStringAsFixed(1)}° (${wallAngleRadians.toStringAsFixed(3)} rad)');
+    debugPrint('🎨 === DRAWING WINDOW ON WALL ===');
+    debugPrint('🎨 Window: ${window.label}');
+    debugPrint('🎨 Position: (${position.dx.toStringAsFixed(2)}, ${position.dy.toStringAsFixed(2)})');
+    debugPrint('🎨 Wall angle: ${(wallAngleRadians * 180 / math.pi).toStringAsFixed(1)}° (${wallAngleRadians.toStringAsFixed(3)} rad)');
     
     canvas.save();
     canvas.translate(position.dx, position.dy);
@@ -2485,7 +2485,7 @@ class FloorPlanPainter extends CustomPainter {
     
     // Debug: Log the actual rotation being applied
     final angleDegrees = wallAngleRadians * 180 / math.pi;
-    print('🪟 🔧 Wall angle: ${angleDegrees.toStringAsFixed(1)}°, Applying rotation: ${(angleDegrees + 90).toStringAsFixed(1)}° to window');
+    debugPrint('🪟 🔧 Wall angle: ${angleDegrees.toStringAsFixed(1)}°, Applying rotation: ${(angleDegrees + 90).toStringAsFixed(1)}° to window');
     
     // Get window dimensions
     final windowWidth = window.dimensions?['width'] ?? 0.8;
@@ -2497,9 +2497,9 @@ class FloorPlanPainter extends CustomPainter {
     final windowThicknessPx = 4.0 * scale; // Window thickness in pixels
     
     // Debug: Log window sizing
-    print('🪟 📏 Window real dimensions: ${windowWidth.toStringAsFixed(2)}m × ${windowHeight.toStringAsFixed(2)}m');
-    print('🪟 📏 Window pixel dimensions: ${windowWidthPx.toStringAsFixed(1)}px × ${windowHeightPx.toStringAsFixed(1)}px (thickness: ${windowThicknessPx.toStringAsFixed(1)}px)');
-    print('🪟 📏 Scale factor: ${scale.toStringAsFixed(2)}, Pixels per meter: ${_pixelsPerMeter.toStringAsFixed(1)}');
+    debugPrint('🪟 📏 Window real dimensions: ${windowWidth.toStringAsFixed(2)}m × ${windowHeight.toStringAsFixed(2)}m');
+    debugPrint('🪟 📏 Window pixel dimensions: ${windowWidthPx.toStringAsFixed(1)}px × ${windowHeightPx.toStringAsFixed(1)}px (thickness: ${windowThicknessPx.toStringAsFixed(1)}px)');
+    debugPrint('🪟 📏 Scale factor: ${scale.toStringAsFixed(2)}, Pixels per meter: ${_pixelsPerMeter.toStringAsFixed(1)}');
     
     // Draw window parallel to wall (vertical rectangle, rotated by wall angle)
     final windowRect = Rect.fromCenter(
@@ -2562,7 +2562,7 @@ class FloorPlanPainter extends CustomPainter {
       _drawLabel(canvas, labelPosition, cleanLabel, Colors.blue.shade800);
     }
     
-    print('🎨 ✅ Window ${window.label} drawn successfully');
+    debugPrint('🎨 ✅ Window ${window.label} drawn successfully');
   }
 
   /// Draw professional window with frame, glass, and panes (Polycam style) - WITH rotation
@@ -2677,7 +2677,7 @@ class FloorPlanPainter extends CustomPainter {
       return door.position;
     }
 
-    print('🚪 FloorPlanWidget: Finding best wall position for ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+    debugPrint('🚪 FloorPlanWidget: Finding best wall position for ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
 
     Vector3 bestPosition = door.position;
     double minDistance = double.infinity;
@@ -2720,10 +2720,10 @@ class FloorPlanPainter extends CustomPainter {
         }
       }
       
-      print('🚪 FloorPlanWidget: Wall segment $i: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)}) to (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)})');
-      print('🚪 FloorPlanWidget: Door screen: (${doorScreen.dx.toStringAsFixed(2)}, ${doorScreen.dy.toStringAsFixed(2)})');
-      print('🚪 FloorPlanWidget: Projected screen: (${projectedScreenPosition.dx.toStringAsFixed(2)}, ${projectedScreenPosition.dy.toStringAsFixed(2)}), distance: ${distance.toStringAsFixed(2)}px');
-      print('🚪 FloorPlanWidget: Wall orientation: $wallOrientation, Door angle: ${angleDegrees?.toStringAsFixed(1)}°');
+      debugPrint('🚪 FloorPlanWidget: Wall segment $i: (${wall1Screen.dx.toStringAsFixed(2)}, ${wall1Screen.dy.toStringAsFixed(2)}) to (${wall2Screen.dx.toStringAsFixed(2)}, ${wall2Screen.dy.toStringAsFixed(2)})');
+      debugPrint('🚪 FloorPlanWidget: Door screen: (${doorScreen.dx.toStringAsFixed(2)}, ${doorScreen.dy.toStringAsFixed(2)})');
+      debugPrint('🚪 FloorPlanWidget: Projected screen: (${projectedScreenPosition.dx.toStringAsFixed(2)}, ${projectedScreenPosition.dy.toStringAsFixed(2)}), distance: ${distance.toStringAsFixed(2)}px');
+      debugPrint('🚪 FloorPlanWidget: Wall orientation: $wallOrientation, Door angle: ${angleDegrees?.toStringAsFixed(1)}°');
       
       // Prefer walls that match the door's orientation
       double adjustedDistance = distance;
@@ -2731,7 +2731,7 @@ class FloorPlanPainter extends CustomPainter {
         if ((wallOrientation == 'horizontal' && (angleDegrees < 45 || angleDegrees > 315)) ||
             (wallOrientation == 'vertical' && (angleDegrees > 45 && angleDegrees < 135))) {
           adjustedDistance = distance * 0.8; // Reduce distance for better orientation match
-          print('🚪 FloorPlanWidget: ✅ Orientation match - reducing distance from ${distance.toStringAsFixed(2)}px to ${adjustedDistance.toStringAsFixed(2)}px');
+          debugPrint('🚪 FloorPlanWidget: ✅ Orientation match - reducing distance from ${distance.toStringAsFixed(2)}px to ${adjustedDistance.toStringAsFixed(2)}px');
         }
       }
       
@@ -2747,11 +2747,11 @@ class FloorPlanPainter extends CustomPainter {
       }
     }
 
-    print('🚪 FloorPlanWidget: Best wall segment: $bestWallIndex, final position: (${bestPosition.x.toStringAsFixed(2)}, ${bestPosition.z.toStringAsFixed(2)}), distance: ${minDistance.toStringAsFixed(2)}px');
+    debugPrint('🚪 FloorPlanWidget: Best wall segment: $bestWallIndex, final position: (${bestPosition.x.toStringAsFixed(2)}, ${bestPosition.z.toStringAsFixed(2)}), distance: ${minDistance.toStringAsFixed(2)}px');
 
     // If the door is very far from any wall, try to find a better position
     if (minDistance > 150 * scale) { // Reduced threshold from 200px to 150px
-      print('🚪 FloorPlanWidget: ⚠️ Door ${door.label} is very far from walls (${minDistance.toStringAsFixed(2)}px), trying alternative positioning');
+      debugPrint('🚪 FloorPlanWidget: ⚠️ Door ${door.label} is very far from walls (${minDistance.toStringAsFixed(2)}px), trying alternative positioning');
       
       // Try to find the wall segment that's most aligned with the door's position
       for (int i = 0; i < walls.length; i++) {
@@ -2767,7 +2767,7 @@ class FloorPlanPainter extends CustomPainter {
         final distanceToWall = _distanceToLineSegment(doorScreen, wall1Screen, wall2Screen);
         
         if (distanceToWall < 200 * scale) { // Increased threshold from 100px to 200px
-          print('🚪 FloorPlanWidget: Found closer wall segment $i (${distanceToWall.toStringAsFixed(2)}px)');
+          debugPrint('🚪 FloorPlanWidget: Found closer wall segment $i (${distanceToWall.toStringAsFixed(2)}px)');
           
           // Project onto this wall segment
           final lineVector = wall2Screen - wall1Screen;
@@ -2785,7 +2785,7 @@ class FloorPlanPainter extends CustomPainter {
           projectedScreenPosition.dy / (_pixelsPerMeter * scale),
         );
             minDistance = projectedDistance;
-            print('🚪 FloorPlanWidget: ✅ Using alternative position: (${bestPosition.x.toStringAsFixed(2)}, ${bestPosition.z.toStringAsFixed(2)}) - distance: ${projectedDistance.toStringAsFixed(2)}px');
+            debugPrint('🚪 FloorPlanWidget: ✅ Using alternative position: (${bestPosition.x.toStringAsFixed(2)}, ${bestPosition.z.toStringAsFixed(2)}) - distance: ${projectedDistance.toStringAsFixed(2)}px');
           }
         }
       }
@@ -2846,7 +2846,7 @@ class FloorPlanPainter extends CustomPainter {
       color: color,
       fontSize: 8 * scale, // Reduced from 10 to 8
       fontWeight: FontWeight.w600, // Reduced from bold to semi-bold
-      backgroundColor: Colors.white.withOpacity(0.7), 
+      backgroundColor: Colors.white.withValues(alpha: 0.7), 
     );
     
     final textPainter = TextPainter(
@@ -2925,7 +2925,7 @@ class FloorPlanPainter extends CustomPainter {
 
       // Draw measurement line
       final measurementLinePaint = Paint()
-        ..color = theme.colorScheme.primary.withOpacity(0.6)
+        ..color = theme.colorScheme.primary.withValues(alpha: 0.6)
         ..strokeWidth = 1.0 * scale;
       
       canvas.drawLine(start + normalVector, end + normalVector, measurementLinePaint);
@@ -2996,7 +2996,7 @@ class FloorPlanPainter extends CustomPainter {
       text: TextSpan(
         text: areaText,
         style: TextStyle(
-          color: Colors.white.withOpacity(0.9),
+          color: Colors.white.withValues(alpha: 0.9),
           fontSize: 10 * scale, // Reduced from 12 to 10
           fontWeight: FontWeight.w500,
         ),
@@ -3019,7 +3019,7 @@ class FloorPlanPainter extends CustomPainter {
     // Draw label background with shadow
     final shadowRect = labelRect.shift(const Offset(2, 2));
     final shadowPaint = Paint()
-      ..color = Colors.black.withOpacity(0.2)
+      ..color = Colors.black.withValues(alpha: 0.2)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(shadowRect, Radius.circular(8 * scale)),
@@ -3028,7 +3028,7 @@ class FloorPlanPainter extends CustomPainter {
     
     // Draw label background
     final backgroundPaint = Paint()
-      ..color = theme.colorScheme.primary.withOpacity(0.9)
+      ..color = theme.colorScheme.primary.withValues(alpha: 0.9)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(labelRect, Radius.circular(8 * scale)),
@@ -3091,7 +3091,7 @@ class FloorPlanPainter extends CustomPainter {
           color: color,
           fontSize: 14 * scale,
           fontWeight: FontWeight.w500,
-          backgroundColor: Colors.white.withOpacity(0.9),
+          backgroundColor: Colors.white.withValues(alpha: 0.9),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -3105,7 +3105,7 @@ class FloorPlanPainter extends CustomPainter {
       height: textPainter.height + 4,
     );
     final backgroundPaint = Paint()
-      ..color = Colors.white.withOpacity(0.9)
+      ..color = Colors.white.withValues(alpha: 0.9)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(backgroundRect, const Radius.circular(4)),
@@ -3114,7 +3114,7 @@ class FloorPlanPainter extends CustomPainter {
 
     // Draw border
     final borderPaint = Paint()
-      ..color = color.withOpacity(0.3)
+      ..color = color.withValues(alpha: 0.3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     canvas.drawRRect(
@@ -3136,7 +3136,7 @@ class FloorPlanPainter extends CustomPainter {
     
     // Check if coordinates are reasonable (not NaN or infinite)
     if (!position3D.x.isFinite || !position3D.y.isFinite || !position3D.z.isFinite) {
-      print('🏠 FloorPlanWidget: Invalid coordinates: (${position3D.x}, ${position3D.y}, ${position3D.z})');
+      debugPrint('🏠 FloorPlanWidget: Invalid coordinates: (${position3D.x}, ${position3D.y}, ${position3D.z})');
       return Offset.zero;
     }
     
@@ -3154,17 +3154,17 @@ class FloorPlanPainter extends CustomPainter {
       // For doors and windows: use X and Z coordinates
       transformedX = position3D.x;
       transformedY = position3D.z; // Use Z for 2D Y
-      print('🏠 FloorPlanWidget: Door/Window coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
+      debugPrint('🏠 FloorPlanWidget: Door/Window coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
     } else if (isFloorPolygon) {
       // For floor polygon corners: use X and Y coordinates
       transformedX = position3D.x;
       transformedY = position3D.y; // Use Y for 2D Y
-      print('🏠 FloorPlanWidget: Floor polygon coordinates - X: ${transformedX.toStringAsFixed(2)}, Y: ${transformedY.toStringAsFixed(2)}');
+      debugPrint('🏠 FloorPlanWidget: Floor polygon coordinates - X: ${transformedX.toStringAsFixed(2)}, Y: ${transformedY.toStringAsFixed(2)}');
     } else {
       // Default: use X and Z coordinates (most common for AR data)
       transformedX = position3D.x;
       transformedY = position3D.z;
-      print('🏠 FloorPlanWidget: Default coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
+      debugPrint('🏠 FloorPlanWidget: Default coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
     }
     
     // Convert to screen coordinates with better scaling
@@ -3238,21 +3238,21 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Get the floor plan rotation angle from reference origin transform
   double? _getFloorPlanRotation() {
-    print('🧭 FloorPlanWidget: Searching for reference rotation...');
-    print('🧭 FloorPlanWidget: Total rooms: ${floorPlan.rooms.length}');
+    debugPrint('🧭 FloorPlanWidget: Searching for reference rotation...');
+    debugPrint('🧭 FloorPlanWidget: Total rooms: ${floorPlan.rooms.length}');
     
     // Try to find reference origin in room measurements
     for (int roomIdx = 0; roomIdx < floorPlan.rooms.length; roomIdx++) {
       final room = floorPlan.rooms[roomIdx];
-      print('🧭 FloorPlanWidget: Room $roomIdx has ${room.walls.length} walls');
+      debugPrint('🧭 FloorPlanWidget: Room $roomIdx has ${room.walls.length} walls');
       
       // Search through all walls for reference_origin
       for (int wallIdx = 0; wallIdx < room.walls.length; wallIdx++) {
         final wall = room.walls[wallIdx];
         if (wall.metadata?['source'] == 'reference_origin') {
           final rotationDegrees = wall.metadata?['rotationDegrees'] as double?;
-          print('🧭 FloorPlanWidget: ✅ Found reference origin at wall[$wallIdx]!');
-          print('🧭 FloorPlanWidget: Rotation: ${rotationDegrees?.toStringAsFixed(1)}°');
+          debugPrint('🧭 FloorPlanWidget: ✅ Found reference origin at wall[$wallIdx]!');
+          debugPrint('🧭 FloorPlanWidget: Rotation: ${rotationDegrees?.toStringAsFixed(1)}°');
           if (rotationDegrees != null) {
             return rotationDegrees;
           }
@@ -3262,11 +3262,11 @@ class FloorPlanPainter extends CustomPainter {
     
     // Fallback: Check floor plan metadata
     if (floorPlan.referenceRotationDegrees != null) {
-      print('🧭 FloorPlanWidget: Using floor plan metadata rotation: ${floorPlan.referenceRotationDegrees!.toStringAsFixed(1)}°');
+      debugPrint('🧭 FloorPlanWidget: Using floor plan metadata rotation: ${floorPlan.referenceRotationDegrees!.toStringAsFixed(1)}°');
       return floorPlan.referenceRotationDegrees;
     }
     
-    print('🧭 FloorPlanWidget: ❌ No reference rotation found in ${floorPlan.rooms.length} rooms');
+    debugPrint('🧭 FloorPlanWidget: ❌ No reference rotation found in ${floorPlan.rooms.length} rooms');
     return null;
   }
 

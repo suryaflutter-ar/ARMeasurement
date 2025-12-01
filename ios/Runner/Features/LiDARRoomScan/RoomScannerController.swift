@@ -168,9 +168,22 @@ class RoomScannerController: NSObject {
         captureCoverageKeys.removeAll()
         lastCaptureTransform = nil
         
-        // Pause the AR session asynchronously to avoid blocking
+        // Hide mesh visualization but keep camera running
+        // Remove all mesh entities from scene to hide mesh
         DispatchQueue.main.async { [weak self] in
-            self?.arView?.session.pause()
+            guard let self = self else { return }
+            
+            // Remove all mesh entities from the scene to hide visualization
+            for (_, anchorEntity) in self.anchorEntities {
+                self.arView?.scene.removeAnchor(anchorEntity)
+            }
+            // Clear visual entities but keep meshAnchors data for export
+            self.meshEntities.removeAll()
+            self.anchorEntities.removeAll()
+            
+            // Keep AR session running - don't pause it
+            // This allows camera to continue showing
+            print("⏸️ Room scan stopped - mesh hidden, camera still running")
         }
 
         // Send event immediately so UI updates
@@ -194,8 +207,8 @@ class RoomScannerController: NSObject {
             "capturedFrames": photoMetadata.count
         ])
 
-        print("⏸️ Room scan stopped - AR session paused")
         print("📊 Final stats: \(meshAnchors.count) anchors, \(totalVertices) vertices, \(totalFaces) faces, \(textureFrames.count) frames")
+        print("💾 Mesh data preserved for export (meshAnchors count: \(meshAnchors.count))")
         
         // Generate and apply textures AFTER scanning stops
         print("📊 Scan stopped: \(textureFrames.count) texture frames captured, \(meshAnchors.count) mesh anchors")
@@ -861,6 +874,8 @@ extension RoomScannerController: ARSessionDelegate {
     }
 
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
+        // Only process mesh anchors when actively scanning
+        guard isScanning else { return }
         for anchor in anchors {
             if let meshAnchor = anchor as? ARMeshAnchor {
                 processMeshAnchor(meshAnchor, isNew: true)
@@ -869,6 +884,8 @@ extension RoomScannerController: ARSessionDelegate {
     }
 
     func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
+        // Only process mesh anchors when actively scanning
+        guard isScanning else { return }
         for anchor in anchors {
             if let meshAnchor = anchor as? ARMeshAnchor {
                 processMeshAnchor(meshAnchor, isNew: false)
@@ -941,6 +958,10 @@ extension RoomScannerController: ARSessionDelegate {
 
         // Update room bounds
         updateRoomBounds(meshAnchor: meshAnchor)
+
+        // Only create visual entities when actively scanning
+        // After stopping, we keep meshAnchors data but don't show visuals
+        guard isScanning else { return }
 
         // Create or update visual entity (for ARView display)
         if let arView = arView {

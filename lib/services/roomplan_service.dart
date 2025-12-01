@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_roomplan/flutter_roomplan.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:vector_math/vector_math_64.dart';
@@ -46,7 +47,7 @@ class RoomPlanService {
       final roomplan = FlutterRoomplan();
       return await roomplan.isSupported();
     } catch (e) {
-      print('🏠 RoomPlan: Availability check failed: $e');
+      debugPrint('🏠 RoomPlan: Availability check failed: $e');
       return false;
     }
   }
@@ -75,7 +76,7 @@ class RoomPlanService {
       _statusController.add('RoomPlan initialized successfully');
       return true;
     } catch (e) {
-      print('🏠 RoomPlan: Initialization failed: $e');
+      debugPrint('🏠 RoomPlan: Initialization failed: $e');
       _statusController.add('RoomPlan initialization failed: $e');
       return false;
     }
@@ -102,7 +103,7 @@ class RoomPlanService {
       _statusController.add('RoomPlan scan started - Move device slowly around the room');
       return true;
     } catch (e) {
-      print('🏠 RoomPlan: Start scanning failed: $e');
+      debugPrint('🏠 RoomPlan: Start scanning failed: $e');
       _statusController.add('Failed to start RoomPlan scan: $e');
       _isScanning = false;
       return false;
@@ -123,7 +124,7 @@ class RoomPlanService {
       _statusController.add('RoomPlan scan completed');
       return true;
     } catch (e) {
-      print('🏠 RoomPlan: Stop scanning failed: $e');
+      debugPrint('🏠 RoomPlan: Stop scanning failed: $e');
       _statusController.add('Failed to stop RoomPlan scan: $e');
       return false;
     }
@@ -139,10 +140,10 @@ class RoomPlanService {
       final usdzPath = await _roomplan!.getUsdzFilePath();
       final jsonPath = await _roomplan!.getJsonFilePath();
       
-      print('🏠 RoomPlan: ===== ORIGINAL FILE PATHS =====');
-      print('🏠 RoomPlan: USDZ path: $usdzPath');
-      print('🏠 RoomPlan: JSON path: $jsonPath');
-      print('🏠 RoomPlan: ================================');
+      debugPrint('🏠 RoomPlan: ===== ORIGINAL FILE PATHS =====');
+      debugPrint('🏠 RoomPlan: USDZ path: $usdzPath');
+      debugPrint('🏠 RoomPlan: JSON path: $jsonPath');
+      debugPrint('🏠 RoomPlan: ================================');
       
       // Copy files to app documents directory for persistence
       String? copiedJsonPath;
@@ -150,16 +151,16 @@ class RoomPlanService {
       
       if (jsonPath != null && jsonPath.isNotEmpty) {
         copiedJsonPath = await _copyFileToDocuments(jsonPath, 'json');
-        print('🏠 RoomPlan: ✅ JSON file copied to: $copiedJsonPath');
+        debugPrint('🏠 RoomPlan: ✅ JSON file copied to: $copiedJsonPath');
       }
       
       if (usdzPath != null && usdzPath.isNotEmpty) {
         copiedUsdzPath = await _copyFileToDocuments(usdzPath, 'usdz');
-        print('🏠 RoomPlan: ✅ USDZ file copied to: $copiedUsdzPath');
+        debugPrint('🏠 RoomPlan: ✅ USDZ file copied to: $copiedUsdzPath');
       } else {
-        print('🏠 RoomPlan: ⚠️ No USDZ file path returned by RoomPlan plugin');
-        print('🏠 RoomPlan: This is expected - USDZ files may not be auto-generated');
-        print('🏠 RoomPlan: Attempting to export USDZ manually...');
+        debugPrint('🏠 RoomPlan: ⚠️ No USDZ file path returned by RoomPlan plugin');
+        debugPrint('🏠 RoomPlan: This is expected - USDZ files may not be auto-generated');
+        debugPrint('🏠 RoomPlan: Attempting to export USDZ manually...');
         
         // Try to export USDZ manually if the plugin supports it
         try {
@@ -176,14 +177,14 @@ class RoomPlanService {
             final manualUsdzPath = '${roomDataDir.path}/$usdzFileName';
             
             // Try to export (this may not be supported by the plugin)
-            print('🏠 RoomPlan: Attempting manual USDZ export to: $manualUsdzPath');
+            debugPrint('🏠 RoomPlan: Attempting manual USDZ export to: $manualUsdzPath');
             
             // Note: flutter_roomplan may not support manual USDZ export
             // The USDZ file should be generated automatically during the scan
             // If it's not available, we can work with just the JSON file
           }
         } catch (e) {
-          print('🏠 RoomPlan: Manual USDZ export not supported or failed: $e');
+          debugPrint('🏠 RoomPlan: Manual USDZ export not supported or failed: $e');
         }
       }
       
@@ -199,9 +200,9 @@ class RoomPlanService {
       _currentRoom = _createRoomFromResult();
       _roomController.add(_currentRoom!);
       
-      print('🏠 RoomPlan: Captured ${_currentMeasurements.length} measurement points');
+      debugPrint('🏠 RoomPlan: Captured ${_currentMeasurements.length} measurement points');
     } catch (e) {
-      print('🏠 RoomPlan: Error processing capture result: $e');
+      debugPrint('🏠 RoomPlan: Error processing capture result: $e');
       _statusController.add('Error processing RoomPlan data: $e');
     }
   }
@@ -212,23 +213,23 @@ class RoomPlanService {
     
     try {
       if (jsonPath.isNotEmpty) {
-        print('🏠 RoomPlan: Parsing real JSON data from: $jsonPath');
+        debugPrint('🏠 RoomPlan: Parsing real JSON data from: $jsonPath');
         measurements = await _parseRoomPlanJSON(jsonPath);
         
         if (measurements.isEmpty) {
-          print('🏠 RoomPlan: No measurements found in JSON, using fallback');
+          debugPrint('🏠 RoomPlan: No measurements found in JSON, using fallback');
           measurements.addAll(_createSampleRoomPlanMeasurements());
         } else {
-          print('🏠 RoomPlan: Successfully parsed ${measurements.length} real measurement points');
+          debugPrint('🏠 RoomPlan: Successfully parsed ${measurements.length} real measurement points');
         }
       } else {
-        print('🏠 RoomPlan: No JSON path provided, using sample data');
+        debugPrint('🏠 RoomPlan: No JSON path provided, using sample data');
         measurements.addAll(_createSampleRoomPlanMeasurements());
       }
       
     } catch (e) {
-      print('🏠 RoomPlan: Error converting measurements: $e');
-      print('🏠 RoomPlan: Falling back to sample data');
+      debugPrint('🏠 RoomPlan: Error converting measurements: $e');
+      debugPrint('🏠 RoomPlan: Falling back to sample data');
       // Fallback to sample data
       measurements.addAll(_createSampleRoomPlanMeasurements());
     }
@@ -244,32 +245,32 @@ class RoomPlanService {
       // Read the JSON file
       final file = File(jsonPath);
       if (!await file.exists()) {
-        print('🏠 RoomPlan: JSON file does not exist: $jsonPath');
+        debugPrint('🏠 RoomPlan: JSON file does not exist: $jsonPath');
         return measurements;
       }
       
       final jsonString = await file.readAsString();
-      print('🏠 RoomPlan: JSON file size: ${jsonString.length} characters');
+      debugPrint('🏠 RoomPlan: JSON file size: ${jsonString.length} characters');
       
       // Parse JSON
       final jsonData = json.decode(jsonString);
-      print('🏠 RoomPlan: JSON parsed successfully');
+      debugPrint('🏠 RoomPlan: JSON parsed successfully');
       
       // Log JSON structure for debugging
       _logJSONStructure(jsonData);
       
       // CRITICAL: Save the raw JSON for debugging
-      print('🏠 RoomPlan: ==== RAW JSON DUMP START ====');
-      print(jsonString.substring(0, jsonString.length > 5000 ? 5000 : jsonString.length));
-      print('🏠 RoomPlan: ==== RAW JSON DUMP END ====');
+      debugPrint('🏠 RoomPlan: ==== RAW JSON DUMP START ====');
+      debugPrint(jsonString.substring(0, jsonString.length > 5000 ? 5000 : jsonString.length));
+      debugPrint('🏠 RoomPlan: ==== RAW JSON DUMP END ====');
       
       // Save full JSON to a debug file
       try {
         final debugDir = await getApplicationDocumentsDirectory();
         final debugFile = File('${debugDir.path}/roomplan_debug.json');
         await debugFile.writeAsString(jsonString);
-        print('🏠 RoomPlan: Full JSON saved to: ${debugFile.path}');
-        print('🏠 RoomPlan: You can view this file on your device or retrieve it via iTunes/Finder');
+        debugPrint('🏠 RoomPlan: Full JSON saved to: ${debugFile.path}');
+        debugPrint('🏠 RoomPlan: You can view this file on your device or retrieve it via iTunes/Finder');
         
         // Also copy the original RoomPlan file to our debug directory
         if (jsonPath.isNotEmpty) {
@@ -277,44 +278,44 @@ class RoomPlanService {
           if (await originalFile.exists()) {
             final originalCopy = File('${debugDir.path}/roomplan_original.json');
             await originalFile.copy(originalCopy.path);
-            print('🏠 RoomPlan: Original RoomPlan file copied to: ${originalCopy.path}');
-            print('🏠 RoomPlan: This is the REAL Apple RoomPlan JSON format!');
+            debugPrint('🏠 RoomPlan: Original RoomPlan file copied to: ${originalCopy.path}');
+            debugPrint('🏠 RoomPlan: This is the REAL Apple RoomPlan JSON format!');
           }
         }
       } catch (e) {
-        print('🏠 RoomPlan: Failed to save debug JSON: $e');
+        debugPrint('🏠 RoomPlan: Failed to save debug JSON: $e');
       }
       
       // Extract room data from RoomPlan JSON structure
       if (jsonData is Map<String, dynamic>) {
         measurements = _extractMeasurementsFromRoomPlanData(jsonData);
-        print('🏠 RoomPlan: Extracted ${measurements.length} measurements from JSON');
+        debugPrint('🏠 RoomPlan: Extracted ${measurements.length} measurements from JSON');
         
         // Log the first few measurements for debugging
         for (int i = 0; i < measurements.length && i < 5; i++) {
           final point = measurements[i];
-          print('🏠 RoomPlan: Point $i: ${point.type} "${point.label}" at (${point.position.x.toStringAsFixed(2)}, ${point.position.y.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
+          debugPrint('🏠 RoomPlan: Point $i: ${point.type} "${point.label}" at (${point.position.x.toStringAsFixed(2)}, ${point.position.y.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
         }
         
         // Count by type
         final wallCount = measurements.where((m) => m.type == MeasurementType.wall).length;
         final doorCount = measurements.where((m) => m.type == MeasurementType.door).length;
         final windowCount = measurements.where((m) => m.type == MeasurementType.window).length;
-        print('🏠 RoomPlan: Type breakdown - Walls: $wallCount, Doors: $doorCount, Windows: $windowCount');
+        debugPrint('🏠 RoomPlan: Type breakdown - Walls: $wallCount, Doors: $doorCount, Windows: $windowCount');
         
         // Debug: Log all doors found
         final doors = measurements.where((m) => m.type == MeasurementType.door).toList();
-        print('🏠 RoomPlan: Found ${doors.length} doors in JSON extraction:');
+        debugPrint('🏠 RoomPlan: Found ${doors.length} doors in JSON extraction:');
         for (int i = 0; i < doors.length; i++) {
           final door = doors[i];
-          print('🏠 RoomPlan: Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+          debugPrint('🏠 RoomPlan: Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
         }
       } else {
-        print('🏠 RoomPlan: Unexpected JSON structure: ${jsonData.runtimeType}');
+        debugPrint('🏠 RoomPlan: Unexpected JSON structure: ${jsonData.runtimeType}');
       }
       
     } catch (e) {
-      print('🏠 RoomPlan: Error parsing JSON: $e');
+      debugPrint('🏠 RoomPlan: Error parsing JSON: $e');
     }
     
     return measurements;
@@ -325,8 +326,8 @@ class RoomPlanService {
     List<MeasurementPoint> measurements = [];
     
     try {
-      print('🏠 RoomPlan: Extracting measurements from JSON data...');
-      print('🏠 RoomPlan: JSON keys: ${jsonData.keys.toList()}');
+      debugPrint('🏠 RoomPlan: Extracting measurements from JSON data...');
+      debugPrint('🏠 RoomPlan: JSON keys: ${jsonData.keys.toList()}');
       
       // Try multiple possible JSON structures - PRIORITIZE Apple RoomPlan format first
       
@@ -334,7 +335,7 @@ class RoomPlanService {
       if (jsonData.containsKey('floors') || (jsonData.containsKey('walls') && jsonData.containsKey('doors') && jsonData.containsKey('windows'))) {
         measurements = _extractFromAppleRoomPlanFormat(jsonData);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from Apple RoomPlan format');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from Apple RoomPlan format');
           return measurements;
         }
       }
@@ -343,7 +344,7 @@ class RoomPlanService {
       if (jsonData.containsKey('rooms') && jsonData['rooms'] is List) {
         measurements = _extractFromRoomsArray(jsonData['rooms'] as List);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from "rooms" array');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from "rooms" array');
           return measurements;
         }
       }
@@ -352,7 +353,7 @@ class RoomPlanService {
       if (jsonData.containsKey('walls') || jsonData.containsKey('doors') || jsonData.containsKey('windows')) {
         measurements = _extractFromDirectArrays(jsonData);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from direct arrays');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from direct arrays');
           return measurements;
         }
       }
@@ -361,7 +362,7 @@ class RoomPlanService {
       if (jsonData.containsKey('walls') && jsonData.containsKey('doors') && jsonData.containsKey('windows')) {
         measurements = _extractFromRoomPlanFormat(jsonData);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from RoomPlan format');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from RoomPlan format');
           return measurements;
         }
       }
@@ -370,7 +371,7 @@ class RoomPlanService {
       if (jsonData.containsKey('capturedRoom') || jsonData.containsKey('roomCapture')) {
         measurements = _extractFromAppleRoomPlan(jsonData);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from Apple RoomPlan nested format');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from Apple RoomPlan nested format');
           return measurements;
         }
       }
@@ -379,17 +380,17 @@ class RoomPlanService {
       if (jsonData.containsKey('objects') || jsonData.containsKey('surfaces')) {
         measurements = _extractFromObjectDetection(jsonData);
         if (measurements.isNotEmpty) {
-          print('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from object detection format');
+          debugPrint('🏠 RoomPlan: Successfully extracted ${measurements.length} measurements from object detection format');
           return measurements;
         }
       }
       
       // If no known structure found, log available keys
-      print('🏠 RoomPlan: No recognized JSON structure found');
-      print('🏠 RoomPlan: Available keys: ${jsonData.keys.toList()}');
+      debugPrint('🏠 RoomPlan: No recognized JSON structure found');
+      debugPrint('🏠 RoomPlan: Available keys: ${jsonData.keys.toList()}');
       
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting measurements: $e');
+      debugPrint('🏠 RoomPlan: Error extracting measurements: $e');
     }
     
     return measurements;
@@ -400,7 +401,7 @@ class RoomPlanService {
     List<MeasurementPoint> measurements = [];
     
     try {
-      print('🏠 RoomPlan: Extracting from Apple RoomPlan format');
+      debugPrint('🏠 RoomPlan: Extracting from Apple RoomPlan format');
       
       // PRIORITY 0: Extract reference origin transform for floor plan rotation
       if (jsonData.containsKey('referenceOriginTransform') && jsonData['referenceOriginTransform'] is List) {
@@ -412,9 +413,9 @@ class RoomPlanService {
           final rotationRadians = math.atan2(r13, r11);
           final rotationDegrees = rotationRadians * (180 / math.pi);
           
-          print('🧭 RoomPlan: Reference origin transform found');
-          print('🧭 RoomPlan: Rotation matrix: R11=$r11, R13=$r13');
-          print('🧭 RoomPlan: Calculated rotation: ${rotationDegrees.toStringAsFixed(1)}° from North');
+          debugPrint('🧭 RoomPlan: Reference origin transform found');
+          debugPrint('🧭 RoomPlan: Rotation matrix: R11=$r11, R13=$r13');
+          debugPrint('🧭 RoomPlan: Calculated rotation: ${rotationDegrees.toStringAsFixed(1)}° from North');
           
           // Store rotation data in a metadata point for later use
           measurements.add(MeasurementPoint(
@@ -436,24 +437,24 @@ class RoomPlanService {
           ));
         }
       } else {
-        print('🧭 RoomPlan: No referenceOriginTransform found in JSON');
+        debugPrint('🧭 RoomPlan: No referenceOriginTransform found in JSON');
       }
       
       // PRIORITY 1: Extract floor polygon corners (most accurate room boundary)
-      print('🏠 RoomPlan: Checking for floors in JSON data...');
-      print('🏠 RoomPlan: JSON keys: ${jsonData.keys.toList()}');
+      debugPrint('🏠 RoomPlan: Checking for floors in JSON data...');
+      debugPrint('🏠 RoomPlan: JSON keys: ${jsonData.keys.toList()}');
       
       if (jsonData.containsKey('floors') && jsonData['floors'] is List) {
         final floors = jsonData['floors'] as List;
-        print('🏠 RoomPlan: Found ${floors.length} floors in Apple format');
+        debugPrint('🏠 RoomPlan: Found ${floors.length} floors in Apple format');
         
         for (int floorIndex = 0; floorIndex < floors.length; floorIndex++) {
           final floor = floors[floorIndex] as Map<String, dynamic>;
-          print('🏠 RoomPlan: Floor $floorIndex keys: ${floor.keys.toList()}');
+          debugPrint('🏠 RoomPlan: Floor $floorIndex keys: ${floor.keys.toList()}');
           
           if (floor.containsKey('polygonCorners') && floor['polygonCorners'] is List) {
             final corners = floor['polygonCorners'] as List;
-            print('🏠 RoomPlan: Floor $floorIndex has ${corners.length} polygon corners');
+            debugPrint('🏠 RoomPlan: Floor $floorIndex has ${corners.length} polygon corners');
             
             // Convert polygon corners to wall points (room boundary)
             for (int cornerIndex = 0; cornerIndex < corners.length; cornerIndex++) {
@@ -465,7 +466,7 @@ class RoomPlanService {
                   _extractDoubleFromList(corner, 2) ?? 0.0,
                 );
                 
-                print('🏠 RoomPlan: Floor corner $cornerIndex: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
+                debugPrint('🏠 RoomPlan: Floor corner $cornerIndex: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
                 
                 measurements.add(MeasurementPoint(
                   id: 'floor_corner_${floorIndex}_$cornerIndex',
@@ -478,33 +479,33 @@ class RoomPlanService {
               }
             }
           } else {
-            print('🏠 RoomPlan: Floor $floorIndex has no polygonCorners or invalid format');
+            debugPrint('🏠 RoomPlan: Floor $floorIndex has no polygonCorners or invalid format');
           }
         }
       } else {
-        print('🏠 RoomPlan: No floors found in JSON data or floors is not a List');
+        debugPrint('🏠 RoomPlan: No floors found in JSON data or floors is not a List');
       }
       
       // PRIORITY 2: Extract doors (positioned on walls)
       if (jsonData.containsKey('doors') && jsonData['doors'] is List) {
         final doors = jsonData['doors'] as List;
-        print('🏠 RoomPlan: Found ${doors.length} doors in Apple format');
+        debugPrint('🏠 RoomPlan: Found ${doors.length} doors in Apple format');
         
         for (int doorIndex = 0; doorIndex < doors.length; doorIndex++) {
           final door = doors[doorIndex] as Map<String, dynamic>;
-          print('🏠 RoomPlan: Processing door $doorIndex: ${door['identifier']}');
-          print('🏠 RoomPlan: Door $doorIndex keys: ${door.keys.toList()}');
+          debugPrint('🏠 RoomPlan: Processing door $doorIndex: ${door['identifier']}');
+          debugPrint('🏠 RoomPlan: Door $doorIndex keys: ${door.keys.toList()}');
           
           final position = _extractPositionFromTransform(door);
           final orientation = _extractDoorOrientation(door);
           final dimensions = _extractDimensions(door);
           final isOpen = _extractDoorState(door);
           
-          print('🏠 RoomPlan: Door $doorIndex analysis:');
-          print('   📍 Position: $position');
-          print('   🧭 Orientation: $orientation');
-          print('   📏 Dimensions: $dimensions');
-          print('   🚪 State: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
+          debugPrint('🏠 RoomPlan: Door $doorIndex analysis:');
+          debugPrint('   📍 Position: $position');
+          debugPrint('   🧭 Orientation: $orientation');
+          debugPrint('   📏 Dimensions: $dimensions');
+          debugPrint('   🚪 State: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
           
           if (position != null) {
             // Create enhanced door metadata with all extracted information
@@ -534,8 +535,8 @@ class RoomPlanService {
             final parentId = _extractParentIdentifier(door);
             final doorId = door['identifier']?.toString() ?? 'door_${doorIndex + 1}';
             
-            print('🏠 RoomPlan: Door ID: $doorId');
-            print('🏠 RoomPlan: Parent ID: $parentId');
+            debugPrint('🏠 RoomPlan: Door ID: $doorId');
+            debugPrint('🏠 RoomPlan: Parent ID: $parentId');
             
             final measurementPoint = MeasurementPoint(
               id: doorId,
@@ -548,27 +549,27 @@ class RoomPlanService {
               metadata: enhancedMetadata,
             );
             measurements.add(measurementPoint);
-            print('🏠 RoomPlan: ✅ Added enhanced door $doorIndex: ${measurementPoint.label}');
-            print('🏠 RoomPlan: 📍 Position: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
-            print('🏠 RoomPlan: 🔗 Parent ID: ${parentId ?? 'null'}');
+            debugPrint('🏠 RoomPlan: ✅ Added enhanced door $doorIndex: ${measurementPoint.label}');
+            debugPrint('🏠 RoomPlan: 📍 Position: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
+            debugPrint('🏠 RoomPlan: 🔗 Parent ID: ${parentId ?? 'null'}');
             if (orientation != null) {
-              print('🏠 RoomPlan: 🧭 Facing: ${orientation['angleDegrees']?.toStringAsFixed(1)}°');
+              debugPrint('🏠 RoomPlan: 🧭 Facing: ${orientation['angleDegrees']?.toStringAsFixed(1)}°');
             }
           } else {
-            print('🏠 RoomPlan: ❌ Door $doorIndex position is null - skipping');
-            print('🏠 RoomPlan: Door $doorIndex transform: ${door['transform']}');
-            print('🏠 RoomPlan: Door $doorIndex keys: ${door.keys.toList()}');
+            debugPrint('🏠 RoomPlan: ❌ Door $doorIndex position is null - skipping');
+            debugPrint('🏠 RoomPlan: Door $doorIndex transform: ${door['transform']}');
+            debugPrint('🏠 RoomPlan: Door $doorIndex keys: ${door.keys.toList()}');
           }
         }
-        print('🏠 RoomPlan: Total doors added: ${measurements.where((m) => m.type == MeasurementType.door).length}');
+        debugPrint('🏠 RoomPlan: Total doors added: ${measurements.where((m) => m.type == MeasurementType.door).length}');
       } else {
-        print('🏠 RoomPlan: No doors found in JSON data');
+        debugPrint('🏠 RoomPlan: No doors found in JSON data');
       }
       
       // PRIORITY 3: Extract windows (positioned on walls)
       if (jsonData.containsKey('windows') && jsonData['windows'] is List) {
         final windows = jsonData['windows'] as List;
-        print('🏠 RoomPlan: Found ${windows.length} windows in Apple format');
+        debugPrint('🏠 RoomPlan: Found ${windows.length} windows in Apple format');
         
         for (int windowIndex = 0; windowIndex < windows.length; windowIndex++) {
           final window = windows[windowIndex] as Map<String, dynamic>;
@@ -578,8 +579,8 @@ class RoomPlanService {
             final windowId = window['identifier']?.toString() ?? 'window_${windowIndex + 1}';
             final parentId = _extractParentIdentifier(window);
             
-            print('🏠 RoomPlan: Window ID: $windowId');
-            print('🏠 RoomPlan: Window Parent ID: $parentId');
+            debugPrint('🏠 RoomPlan: Window ID: $windowId');
+            debugPrint('🏠 RoomPlan: Window Parent ID: $parentId');
             
             measurements.add(MeasurementPoint(
               id: windowId,
@@ -598,19 +599,19 @@ class RoomPlanService {
       // PRIORITY 3.5: Extract openings (open passageways without physical barriers)
       if (jsonData.containsKey('openings') && jsonData['openings'] is List) {
         final openings = jsonData['openings'] as List;
-        print('🏠 RoomPlan: Found ${openings.length} openings in Apple format');
+        debugPrint('🏠 RoomPlan: Found ${openings.length} openings in Apple format');
         
         for (int openingIndex = 0; openingIndex < openings.length; openingIndex++) {
           final opening = openings[openingIndex] as Map<String, dynamic>;
-          print('🏠 RoomPlan: Processing opening $openingIndex: ${opening['identifier']}');
-          print('🏠 RoomPlan: Opening $openingIndex keys: ${opening.keys.toList()}');
+          debugPrint('🏠 RoomPlan: Processing opening $openingIndex: ${opening['identifier']}');
+          debugPrint('🏠 RoomPlan: Opening $openingIndex keys: ${opening.keys.toList()}');
           
           final position = _extractPositionFromTransform(opening);
           final dimensions = _extractDimensions(opening);
           
-          print('🏠 RoomPlan: Opening $openingIndex analysis:');
-          print('   📍 Position: $position');
-          print('   📏 Dimensions: $dimensions');
+          debugPrint('🏠 RoomPlan: Opening $openingIndex analysis:');
+          debugPrint('   📍 Position: $position');
+          debugPrint('   📏 Dimensions: $dimensions');
           
           if (position != null) {
             final openingId = opening['identifier']?.toString() ?? 'opening_${openingIndex + 1}';
@@ -624,8 +625,8 @@ class RoomPlanService {
               openingLabel += ' (${width}m × ${height}m)';
             }
             
-            print('🏠 RoomPlan: Opening ID: $openingId');
-            print('🏠 RoomPlan: Opening Parent ID: $parentId');
+            debugPrint('🏠 RoomPlan: Opening ID: $openingId');
+            debugPrint('🏠 RoomPlan: Opening Parent ID: $parentId');
             
             final measurementPoint = MeasurementPoint(
               id: openingId,
@@ -638,22 +639,22 @@ class RoomPlanService {
               metadata: opening,
             );
             measurements.add(measurementPoint);
-            print('🏠 RoomPlan: ✅ Added opening $openingIndex: ${measurementPoint.label}');
-            print('🏠 RoomPlan: 📍 Position: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
-            print('🏠 RoomPlan: 🔗 Parent ID: ${parentId ?? 'null'}');
+            debugPrint('🏠 RoomPlan: ✅ Added opening $openingIndex: ${measurementPoint.label}');
+            debugPrint('🏠 RoomPlan: 📍 Position: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
+            debugPrint('🏠 RoomPlan: 🔗 Parent ID: ${parentId ?? 'null'}');
           } else {
-            print('🏠 RoomPlan: ❌ Opening $openingIndex position is null - skipping');
+            debugPrint('🏠 RoomPlan: ❌ Opening $openingIndex position is null - skipping');
           }
         }
-        print('🏠 RoomPlan: Total openings added: ${measurements.where((m) => m.type == MeasurementType.opening).length}');
+        debugPrint('🏠 RoomPlan: Total openings added: ${measurements.where((m) => m.type == MeasurementType.opening).length}');
       } else {
-        print('🏠 RoomPlan: No openings found in JSON data');
+        debugPrint('🏠 RoomPlan: No openings found in JSON data');
       }
       
       // PRIORITY 4: Extract walls (as additional wall points, not primary boundary)
       if (jsonData.containsKey('walls') && jsonData['walls'] is List) {
         final walls = jsonData['walls'] as List;
-        print('🏠 RoomPlan: Found ${walls.length} walls in Apple format (secondary)');
+        debugPrint('🏠 RoomPlan: Found ${walls.length} walls in Apple format (secondary)');
         
         for (int wallIndex = 0; wallIndex < walls.length; wallIndex++) {
           final wall = walls[wallIndex] as Map<String, dynamic>;
@@ -662,7 +663,7 @@ class RoomPlanService {
           if (position != null) {
             // Use the actual identifier from JSON for proper door-wall matching
             final wallId = wall['identifier']?.toString() ?? 'wall_${wallIndex + 1}';
-            print('🏠 RoomPlan: Adding wall with ID: $wallId');
+            debugPrint('🏠 RoomPlan: Adding wall with ID: $wallId');
             
             measurements.add(MeasurementPoint(
               id: wallId,
@@ -678,7 +679,7 @@ class RoomPlanService {
       }
       
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting from Apple RoomPlan format: $e');
+      debugPrint('🏠 RoomPlan: Error extracting from Apple RoomPlan format: $e');
     }
     
     return measurements;
@@ -716,7 +717,7 @@ class RoomPlanService {
       }
       
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting from object detection: $e');
+      debugPrint('🏠 RoomPlan: Error extracting from object detection: $e');
     }
     
     return measurements;
@@ -788,7 +789,7 @@ class RoomPlanService {
       );
       
     } catch (e) {
-      print('🏠 RoomPlan: Error creating measurement from object: $e');
+      debugPrint('🏠 RoomPlan: Error creating measurement from object: $e');
       return null;
     }
   }
@@ -838,7 +839,7 @@ class RoomPlanService {
       );
       
     } catch (e) {
-      print('🏠 RoomPlan: Error creating measurement from surface: $e');
+      debugPrint('🏠 RoomPlan: Error creating measurement from surface: $e');
       return null;
     }
   }
@@ -854,7 +855,7 @@ class RoomPlanService {
       // Extract walls
       if (room.containsKey('walls') && room['walls'] is List) {
         final walls = room['walls'] as List;
-        print('🏠 RoomPlan: Room ${roomIndex + 1} has ${walls.length} walls');
+        debugPrint('🏠 RoomPlan: Room ${roomIndex + 1} has ${walls.length} walls');
         
         for (int wallIndex = 0; wallIndex < walls.length; wallIndex++) {
           final wall = walls[wallIndex] as Map<String, dynamic>;
@@ -875,7 +876,7 @@ class RoomPlanService {
       // Extract doors
       if (room.containsKey('doors') && room['doors'] is List) {
         final doors = room['doors'] as List;
-        print('🏠 RoomPlan: Room ${roomIndex + 1} has ${doors.length} doors');
+        debugPrint('🏠 RoomPlan: Room ${roomIndex + 1} has ${doors.length} doors');
         
         for (int doorIndex = 0; doorIndex < doors.length; doorIndex++) {
           final door = doors[doorIndex] as Map<String, dynamic>;
@@ -896,7 +897,7 @@ class RoomPlanService {
       // Extract windows
       if (room.containsKey('windows') && room['windows'] is List) {
         final windows = room['windows'] as List;
-        print('🏠 RoomPlan: Room ${roomIndex + 1} has ${windows.length} windows');
+        debugPrint('🏠 RoomPlan: Room ${roomIndex + 1} has ${windows.length} windows');
         
         for (int windowIndex = 0; windowIndex < windows.length; windowIndex++) {
           final window = windows[windowIndex] as Map<String, dynamic>;
@@ -922,16 +923,16 @@ class RoomPlanService {
   static List<MeasurementPoint> _extractFromRoomPlanFormat(Map<String, dynamic> jsonData) {
     List<MeasurementPoint> measurements = [];
     
-    print('🏠 RoomPlan: Parsing RoomPlan format with keys: ${jsonData.keys.toList()}');
+    debugPrint('🏠 RoomPlan: Parsing RoomPlan format with keys: ${jsonData.keys.toList()}');
     
     // Extract walls
     if (jsonData.containsKey('walls') && jsonData['walls'] is List) {
       final walls = jsonData['walls'] as List;
-      print('🏠 RoomPlan: Processing ${walls.length} walls');
+      debugPrint('🏠 RoomPlan: Processing ${walls.length} walls');
       
       for (int wallIndex = 0; wallIndex < walls.length; wallIndex++) {
         final wall = walls[wallIndex];
-        print('🏠 RoomPlan: Wall $wallIndex: ${wall.runtimeType} = $wall');
+        debugPrint('🏠 RoomPlan: Wall $wallIndex: ${wall.runtimeType} = $wall');
         
         // Handle different wall data structures
         Vector3? position;
@@ -957,10 +958,10 @@ class RoomPlanService {
           String wallId;
           if (wall is Map<String, dynamic> && wall.containsKey('identifier')) {
             wallId = wall['identifier'].toString();
-            print('🏠 RoomPlan: Using wall identifier from JSON: $wallId');
+            debugPrint('🏠 RoomPlan: Using wall identifier from JSON: $wallId');
           } else {
             wallId = 'roomplan_wall_${wallIndex + 1}';
-            print('🏠 RoomPlan: Generated wall identifier: $wallId');
+            debugPrint('🏠 RoomPlan: Generated wall identifier: $wallId');
           }
           
           measurements.add(MeasurementPoint(
@@ -973,9 +974,9 @@ class RoomPlanService {
             dimensions: dimensions,
             parentIdentifier: parentId,
           ));
-          print('🏠 RoomPlan: Added wall ${wallIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}');
+          debugPrint('🏠 RoomPlan: Added wall ${wallIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}');
         } else {
-          print('🏠 RoomPlan: Could not extract position from wall $wallIndex: $wall');
+          debugPrint('🏠 RoomPlan: Could not extract position from wall $wallIndex: $wall');
         }
       }
     }
@@ -983,11 +984,11 @@ class RoomPlanService {
     // Extract doors
     if (jsonData.containsKey('doors') && jsonData['doors'] is List) {
       final doors = jsonData['doors'] as List;
-      print('🏠 RoomPlan: Processing ${doors.length} doors');
+      debugPrint('🏠 RoomPlan: Processing ${doors.length} doors');
       
       for (int doorIndex = 0; doorIndex < doors.length; doorIndex++) {
         final door = doors[doorIndex];
-        print('🏠 RoomPlan: Door $doorIndex: ${door.runtimeType} = $door');
+        debugPrint('🏠 RoomPlan: Door $doorIndex: ${door.runtimeType} = $door');
         
         Vector3? position;
         if (door is Map<String, dynamic>) {
@@ -1012,10 +1013,10 @@ class RoomPlanService {
           String doorId;
           if (door is Map<String, dynamic> && door.containsKey('identifier')) {
             doorId = door['identifier'].toString();
-            print('🏠 RoomPlan: Using door identifier from JSON: $doorId');
+            debugPrint('🏠 RoomPlan: Using door identifier from JSON: $doorId');
           } else {
             doorId = 'roomplan_door_${doorIndex + 1}';
-            print('🏠 RoomPlan: Generated door identifier: $doorId');
+            debugPrint('🏠 RoomPlan: Generated door identifier: $doorId');
           }
           
           measurements.add(MeasurementPoint(
@@ -1029,9 +1030,9 @@ class RoomPlanService {
             parentIdentifier: parentId,
             metadata: isOpen != null ? {'isOpen': isOpen} : null,
           ));
-          print('🏠 RoomPlan: Added door ${doorIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}${isOpen != null ? (isOpen ? ' [Open]' : ' [Closed]') : ''}');
+          debugPrint('🏠 RoomPlan: Added door ${doorIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}${isOpen != null ? (isOpen ? ' [Open]' : ' [Closed]') : ''}');
         } else {
-          print('🏠 RoomPlan: Could not extract position from door $doorIndex: $door');
+          debugPrint('🏠 RoomPlan: Could not extract position from door $doorIndex: $door');
         }
       }
     }
@@ -1039,11 +1040,11 @@ class RoomPlanService {
     // Extract windows
     if (jsonData.containsKey('windows') && jsonData['windows'] is List) {
       final windows = jsonData['windows'] as List;
-      print('🏠 RoomPlan: Processing ${windows.length} windows');
+      debugPrint('🏠 RoomPlan: Processing ${windows.length} windows');
       
       for (int windowIndex = 0; windowIndex < windows.length; windowIndex++) {
         final window = windows[windowIndex];
-        print('🏠 RoomPlan: Window $windowIndex: ${window.runtimeType} = $window');
+        debugPrint('🏠 RoomPlan: Window $windowIndex: ${window.runtimeType} = $window');
         
         Vector3? position;
         if (window is Map<String, dynamic>) {
@@ -1073,9 +1074,9 @@ class RoomPlanService {
             dimensions: dimensions,
             parentIdentifier: parentId,
           ));
-          print('🏠 RoomPlan: Added window ${windowIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}');
+          debugPrint('🏠 RoomPlan: Added window ${windowIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})${dimensions != null ? ' - ${dimensions['width']?.toStringAsFixed(1)}m wide' : ''}');
         } else {
-          print('🏠 RoomPlan: Could not extract position from window $windowIndex: $window');
+          debugPrint('🏠 RoomPlan: Could not extract position from window $windowIndex: $window');
         }
       }
     }
@@ -1083,11 +1084,11 @@ class RoomPlanService {
     // Extract objects (treat as walls if they don't have specific type)
     if (jsonData.containsKey('objects') && jsonData['objects'] is List) {
       final objects = jsonData['objects'] as List;
-      print('🏠 RoomPlan: Processing ${objects.length} objects');
+      debugPrint('🏠 RoomPlan: Processing ${objects.length} objects');
       
       for (int objIndex = 0; objIndex < objects.length; objIndex++) {
         final obj = objects[objIndex];
-        print('🏠 RoomPlan: Object $objIndex: ${obj.runtimeType} = $obj');
+        debugPrint('🏠 RoomPlan: Object $objIndex: ${obj.runtimeType} = $obj');
         
         Vector3? position;
         if (obj is Map<String, dynamic>) {
@@ -1109,14 +1110,14 @@ class RoomPlanService {
             timestamp: DateTime.now(),
             label: 'Object ${objIndex + 1}',
           ));
-          print('🏠 RoomPlan: Added object ${objIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
+          debugPrint('🏠 RoomPlan: Added object ${objIndex + 1} at (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
         } else {
-          print('🏠 RoomPlan: Could not extract position from object $objIndex: $obj');
+          debugPrint('🏠 RoomPlan: Could not extract position from object $objIndex: $obj');
         }
       }
     }
     
-    print('🏠 RoomPlan: Total measurements extracted: ${measurements.length}');
+    debugPrint('🏠 RoomPlan: Total measurements extracted: ${measurements.length}');
     return measurements;
   }
 
@@ -1127,7 +1128,7 @@ class RoomPlanService {
     // Extract walls
     if (jsonData.containsKey('walls') && jsonData['walls'] is List) {
       final walls = jsonData['walls'] as List;
-      print('🏠 RoomPlan: Found ${walls.length} walls in direct array');
+      debugPrint('🏠 RoomPlan: Found ${walls.length} walls in direct array');
       
       for (int wallIndex = 0; wallIndex < walls.length; wallIndex++) {
         final wall = walls[wallIndex] as Map<String, dynamic>;
@@ -1148,7 +1149,7 @@ class RoomPlanService {
     // Extract doors
     if (jsonData.containsKey('doors') && jsonData['doors'] is List) {
       final doors = jsonData['doors'] as List;
-      print('🏠 RoomPlan: Found ${doors.length} doors in direct array');
+      debugPrint('🏠 RoomPlan: Found ${doors.length} doors in direct array');
       
       for (int doorIndex = 0; doorIndex < doors.length; doorIndex++) {
         final door = doors[doorIndex] as Map<String, dynamic>;
@@ -1169,7 +1170,7 @@ class RoomPlanService {
     // Extract windows
     if (jsonData.containsKey('windows') && jsonData['windows'] is List) {
       final windows = jsonData['windows'] as List;
-      print('🏠 RoomPlan: Found ${windows.length} windows in direct array');
+      debugPrint('🏠 RoomPlan: Found ${windows.length} windows in direct array');
       
       for (int windowIndex = 0; windowIndex < windows.length; windowIndex++) {
         final window = windows[windowIndex] as Map<String, dynamic>;
@@ -1232,10 +1233,10 @@ class RoomPlanService {
             final angleRadians = math.atan2(normalZ, normalX);
             final angleDegrees = (angleRadians * 180 / math.pi + 360) % 360;
             
-            print('🏠 RoomPlan: 🚪 Door orientation extracted:');
-            print('   📐 Rotation matrix components: [0]=$rotationX, [2]=$rotationZ, [8]=$rotationX2, [10]=$rotationZ2');
-            print('   🧭 Normal vector: X=$normalX, Z=$normalZ');
-            print('   📏 Door angle: ${angleDegrees.toStringAsFixed(1)}°');
+            debugPrint('🏠 RoomPlan: 🚪 Door orientation extracted:');
+            debugPrint('   📐 Rotation matrix components: [0]=$rotationX, [2]=$rotationZ, [8]=$rotationX2, [10]=$rotationZ2');
+            debugPrint('   🧭 Normal vector: X=$normalX, Z=$normalZ');
+            debugPrint('   📏 Door angle: ${angleDegrees.toStringAsFixed(1)}°');
             
             return {
               'normalX': normalX,
@@ -1251,7 +1252,7 @@ class RoomPlanService {
       }
       return null;
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting door orientation: $e');
+      debugPrint('🏠 RoomPlan: Error extracting door orientation: $e');
       return null;
     }
   }
@@ -1262,7 +1263,7 @@ class RoomPlanService {
       // Apple RoomPlan uses 4x4 transformation matrices
       if (data.containsKey('transform') && data['transform'] is List) {
         final transform = data['transform'] as List;
-        print('🏠 RoomPlan: Transform matrix length: ${transform.length}');
+        debugPrint('🏠 RoomPlan: Transform matrix length: ${transform.length}');
         if (transform.length >= 16) {
           // 4x4 transformation matrix - position is in elements 12, 13, 14
           // This follows the standard 4x4 matrix format:
@@ -1274,27 +1275,27 @@ class RoomPlanService {
           final y = _extractDoubleFromList(transform, 13);
           final z = _extractDoubleFromList(transform, 14);
           
-          print('🏠 RoomPlan: Extracted position values - x: $x, y: $y, z: $z');
+          debugPrint('🏠 RoomPlan: Extracted position values - x: $x, y: $y, z: $z');
           
           if (x != null && y != null && z != null) {
-            print('🏠 RoomPlan: ✅ Extracted precise position from Apple transform: (${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)}, ${z.toStringAsFixed(3)})');
-            print('🏠 RoomPlan: 📍 Position breakdown: X=${x.toStringAsFixed(3)}m, Y=${y.toStringAsFixed(3)}m (height), Z=${z.toStringAsFixed(3)}m');
+            debugPrint('🏠 RoomPlan: ✅ Extracted precise position from Apple transform: (${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)}, ${z.toStringAsFixed(3)})');
+            debugPrint('🏠 RoomPlan: 📍 Position breakdown: X=${x.toStringAsFixed(3)}m, Y=${y.toStringAsFixed(3)}m (height), Z=${z.toStringAsFixed(3)}m');
             return Vector3(x, y, z);
           } else {
-            print('🏠 RoomPlan: ❌ One or more position values are null - x: $x, y: $y, z: $z');
+            debugPrint('🏠 RoomPlan: ❌ One or more position values are null - x: $x, y: $y, z: $z');
           }
         } else {
-          print('🏠 RoomPlan: Transform matrix too short: ${transform.length} < 16');
+          debugPrint('🏠 RoomPlan: Transform matrix too short: ${transform.length} < 16');
         }
       } else {
-        print('🏠 RoomPlan: No transform field found or not a List');
+        debugPrint('🏠 RoomPlan: No transform field found or not a List');
       }
       
       // Fallback to regular position extraction
-      print('🏠 RoomPlan: Falling back to regular position extraction');
+      debugPrint('🏠 RoomPlan: Falling back to regular position extraction');
       return _extractPosition(data);
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting position from transform: $e');
+      debugPrint('🏠 RoomPlan: Error extracting position from transform: $e');
       return _extractPosition(data);
     }
   }
@@ -1304,38 +1305,38 @@ class RoomPlanService {
     try {
       if (data.containsKey('dimensions') && data['dimensions'] is List) {
         final dimensions = data['dimensions'] as List;
-        print('🏠 RoomPlan: Dimensions array length: ${dimensions.length}');
+        debugPrint('🏠 RoomPlan: Dimensions array length: ${dimensions.length}');
         if (dimensions.length >= 3) {
           final width = _extractDoubleFromList(dimensions, 0);
           final height = _extractDoubleFromList(dimensions, 1);
           final depth = _extractDoubleFromList(dimensions, 2);
           
-          print('🏠 RoomPlan: Raw dimensions - width: $width, height: $height, depth: $depth');
+          debugPrint('🏠 RoomPlan: Raw dimensions - width: $width, height: $height, depth: $depth');
           
           if (width != null && height != null && depth != null) {
             // Validate dimensions are reasonable
             if (width > 0 && height > 0 && depth >= 0) {
-              print('🏠 RoomPlan: ✅ Valid dimensions extracted: ${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m × ${depth.toStringAsFixed(2)}m');
+              debugPrint('🏠 RoomPlan: ✅ Valid dimensions extracted: ${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m × ${depth.toStringAsFixed(2)}m');
               return {
                 'width': width,
                 'height': height,
                 'depth': depth,
               };
             } else {
-              print('🏠 RoomPlan: ⚠️ Invalid dimensions detected (negative or zero values)');
+              debugPrint('🏠 RoomPlan: ⚠️ Invalid dimensions detected (negative or zero values)');
             }
           } else {
-            print('🏠 RoomPlan: ❌ One or more dimension values are null');
+            debugPrint('🏠 RoomPlan: ❌ One or more dimension values are null');
           }
         } else {
-          print('🏠 RoomPlan: Dimensions array too short: ${dimensions.length} < 3');
+          debugPrint('🏠 RoomPlan: Dimensions array too short: ${dimensions.length} < 3');
         }
       } else {
-        print('🏠 RoomPlan: No dimensions field found or not a List');
+        debugPrint('🏠 RoomPlan: No dimensions field found or not a List');
       }
       return null;
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting dimensions: $e');
+      debugPrint('🏠 RoomPlan: Error extracting dimensions: $e');
       return null;
     }
   }
@@ -1353,7 +1354,7 @@ class RoomPlanService {
           final z = _extractDoubleFromList(transform, 14);
           
           if (x != null && y != null && z != null) {
-            print('🏠 RoomPlan: Extracted position from transform matrix: (${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)}, ${z.toStringAsFixed(3)})');
+            debugPrint('🏠 RoomPlan: Extracted position from transform matrix: (${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)}, ${z.toStringAsFixed(3)})');
             return Vector3(x, y, z);
           }
         }
@@ -1396,7 +1397,7 @@ class RoomPlanService {
       }
       
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting position: $e');
+      debugPrint('🏠 RoomPlan: Error extracting position: $e');
     }
     
     return null;
@@ -1427,7 +1428,7 @@ class RoomPlanService {
         return double.tryParse(value);
       }
     }
-    print('🏠 RoomPlan: _extractDoubleFromList failed - index: $index, data length: ${data.length}');
+    debugPrint('🏠 RoomPlan: _extractDoubleFromList failed - index: $index, data length: ${data.length}');
     return null;
   }
 
@@ -1451,7 +1452,7 @@ class RoomPlanService {
         }
       }
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting confidence: $e');
+      debugPrint('🏠 RoomPlan: Error extracting confidence: $e');
     }
     return null;
   }
@@ -1459,41 +1460,41 @@ class RoomPlanService {
   /// Extract parent identifier from RoomPlan object
   static String? _extractParentIdentifier(Map<String, dynamic> data) {
     try {
-      print('🏠 RoomPlan: Extracting parent identifier from data...');
-      print('🏠 RoomPlan: Data keys: ${data.keys.toList()}');
+      debugPrint('🏠 RoomPlan: Extracting parent identifier from data...');
+      debugPrint('🏠 RoomPlan: Data keys: ${data.keys.toList()}');
       
       // Method 1: Check parentIdentifier field
       if (data.containsKey('parentIdentifier')) {
         final parentId = data['parentIdentifier']?.toString();
-        print('🏠 RoomPlan: ✅ Parent identifier extracted from parentIdentifier field: $parentId');
+        debugPrint('🏠 RoomPlan: ✅ Parent identifier extracted from parentIdentifier field: $parentId');
         return parentId;
       }
       
       // Method 2: Check parent field
       if (data.containsKey('parent')) {
         final parentId = data['parent']?.toString();
-        print('🏠 RoomPlan: ✅ Parent identifier extracted from parent field: $parentId');
+        debugPrint('🏠 RoomPlan: ✅ Parent identifier extracted from parent field: $parentId');
         return parentId;
       }
       
       // Method 3: Check wallId field (for doors)
       if (data.containsKey('wallId')) {
         final parentId = data['wallId']?.toString();
-        print('🏠 RoomPlan: ✅ Parent identifier extracted from wallId field: $parentId');
+        debugPrint('🏠 RoomPlan: ✅ Parent identifier extracted from wallId field: $parentId');
         return parentId;
       }
       
       // Method 4: Check parentWall field
       if (data.containsKey('parentWall')) {
         final parentId = data['parentWall']?.toString();
-        print('🏠 RoomPlan: ✅ Parent identifier extracted from parentWall field: $parentId');
+        debugPrint('🏠 RoomPlan: ✅ Parent identifier extracted from parentWall field: $parentId');
         return parentId;
       }
       
-      print('🏠 RoomPlan: ❌ No parent identifier found in data');
+      debugPrint('🏠 RoomPlan: ❌ No parent identifier found in data');
       return null;
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting parent identifier: $e');
+      debugPrint('🏠 RoomPlan: Error extracting parent identifier: $e');
     }
     return null;
   }
@@ -1501,21 +1502,21 @@ class RoomPlanService {
   /// Extract door state (open/closed) from RoomPlan object
   static bool? _extractDoorState(Map<String, dynamic> data) {
     try {
-      print('🏠 RoomPlan: Extracting door state from data...');
-      print('🏠 RoomPlan: Data keys: ${data.keys.toList()}');
+      debugPrint('🏠 RoomPlan: Extracting door state from data...');
+      debugPrint('🏠 RoomPlan: Data keys: ${data.keys.toList()}');
       
       // Method 1: Check category.door.isOpen (Apple RoomPlan format)
       if (data.containsKey('category') && data['category'] is Map) {
         final category = data['category'] as Map<String, dynamic>;
-        print('🏠 RoomPlan: Category keys: ${category.keys.toList()}');
+        debugPrint('🏠 RoomPlan: Category keys: ${category.keys.toList()}');
         
         if (category.containsKey('door') && category['door'] is Map) {
           final door = category['door'] as Map<String, dynamic>;
-          print('🏠 RoomPlan: Door category keys: ${door.keys.toList()}');
+          debugPrint('🏠 RoomPlan: Door category keys: ${door.keys.toList()}');
           
           if (door.containsKey('isOpen')) {
             final isOpen = door['isOpen'] as bool?;
-            print('🏠 RoomPlan: ✅ Door state extracted from category: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
+            debugPrint('🏠 RoomPlan: ✅ Door state extracted from category: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
             return isOpen;
           }
         }
@@ -1524,7 +1525,7 @@ class RoomPlanService {
       // Method 2: Check direct isOpen field
       if (data.containsKey('isOpen')) {
         final isOpen = data['isOpen'] as bool?;
-        print('🏠 RoomPlan: ✅ Door state extracted from direct field: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
+        debugPrint('🏠 RoomPlan: ✅ Door state extracted from direct field: ${isOpen != null ? (isOpen ? 'Open' : 'Closed') : 'Unknown'}');
         return isOpen;
       }
       
@@ -1533,15 +1534,15 @@ class RoomPlanService {
         final state = data['state']?.toString().toLowerCase();
         if (state == 'open' || state == 'closed') {
           final isOpen = state == 'open';
-          print('🏠 RoomPlan: ✅ Door state extracted from state field: ${isOpen ? 'Open' : 'Closed'}');
+          debugPrint('🏠 RoomPlan: ✅ Door state extracted from state field: ${isOpen ? 'Open' : 'Closed'}');
           return isOpen;
         }
       }
       
-      print('🏠 RoomPlan: ⚠️ No door state information found');
+      debugPrint('🏠 RoomPlan: ⚠️ No door state information found');
       return null;
     } catch (e) {
-      print('🏠 RoomPlan: Error extracting door state: $e');
+      debugPrint('🏠 RoomPlan: Error extracting door state: $e');
       return null;
     }
   }
@@ -1646,7 +1647,7 @@ class RoomPlanService {
     final roomId = 'roomplan_${DateTime.now().millisecondsSinceEpoch}';
     final roomName = 'RoomPlan Scan';
     
-    print('🏠 RoomPlan: Processing ${_currentMeasurements.length} raw measurement points through RoomReconstructionService');
+    debugPrint('🏠 RoomPlan: Processing ${_currentMeasurements.length} raw measurement points through RoomReconstructionService');
     
     // Import RoomReconstructionService at the top of the file
     final reconstructedRoom = RoomReconstructionService.reconstructRoom(
@@ -1655,8 +1656,8 @@ class RoomPlanService {
       _currentMeasurements
     );
     
-    print('🏠 RoomPlan: Room reconstruction completed - ${reconstructedRoom.walls.length} walls, ${reconstructedRoom.doors.length} doors, ${reconstructedRoom.windows.length} windows');
-    print('🏠 RoomPlan: Room area: ${reconstructedRoom.area.toStringAsFixed(2)}m², perimeter: ${reconstructedRoom.perimeter.toStringAsFixed(2)}m');
+    debugPrint('🏠 RoomPlan: Room reconstruction completed - ${reconstructedRoom.walls.length} walls, ${reconstructedRoom.doors.length} doors, ${reconstructedRoom.windows.length} windows');
+    debugPrint('🏠 RoomPlan: Room area: ${reconstructedRoom.area.toStringAsFixed(2)}m², perimeter: ${reconstructedRoom.perimeter.toStringAsFixed(2)}m');
     
     return reconstructedRoom;
   }
@@ -1682,7 +1683,7 @@ class RoomPlanService {
     try {
       final sourceFile = File(sourcePath);
       if (!await sourceFile.exists()) {
-        print('🏠 RoomPlan: Source file does not exist: $sourcePath');
+        debugPrint('🏠 RoomPlan: Source file does not exist: $sourcePath');
         return null;
       }
       
@@ -1692,7 +1693,7 @@ class RoomPlanService {
       // Create RoomDataScans directory if it doesn't exist
       if (!await roomDataDir.exists()) {
         await roomDataDir.create(recursive: true);
-        print('🏠 RoomPlan: Created RoomDataScans directory: ${roomDataDir.path}');
+        debugPrint('🏠 RoomPlan: Created RoomDataScans directory: ${roomDataDir.path}');
       }
       
       // Generate filename with timestamp
@@ -1702,11 +1703,11 @@ class RoomPlanService {
       
       // Copy the file
       await sourceFile.copy(destinationPath);
-      print('🏠 RoomPlan: ✅ Copied $extension file: $sourcePath -> $destinationPath');
+      debugPrint('🏠 RoomPlan: ✅ Copied $extension file: $sourcePath -> $destinationPath');
       
       return destinationPath;
     } catch (e) {
-      print('🏠 RoomPlan: ❌ Error copying $extension file: $e');
+      debugPrint('🏠 RoomPlan: ❌ Error copying $extension file: $e');
       return null;
     }
   }
@@ -1715,25 +1716,25 @@ class RoomPlanService {
   static Future<String?> getJsonFilePath() async {
     // Return the copied path if available, otherwise try to get from RoomPlan
     if (_currentJsonPath != null && _currentJsonPath!.isNotEmpty) {
-      print('🏠 RoomPlan: Returning copied JSON path: $_currentJsonPath');
+      debugPrint('🏠 RoomPlan: Returning copied JSON path: $_currentJsonPath');
       return _currentJsonPath;
     }
     
     if (_roomplan != null) {
       try {
         final jsonPath = await _roomplan!.getJsonFilePath();
-        print('🏠 RoomPlan: ===== JSON FILE PATH DEBUG =====');
-        print('🏠 RoomPlan: Raw JSON path from RoomPlan: $jsonPath');
-        print('🏠 RoomPlan: JSON path is null: ${jsonPath == null}');
-        print('🏠 RoomPlan: JSON path is empty: ${jsonPath?.isEmpty ?? true}');
-        print('🏠 RoomPlan: ===== END JSON FILE PATH DEBUG =====');
+        debugPrint('🏠 RoomPlan: ===== JSON FILE PATH DEBUG =====');
+        debugPrint('🏠 RoomPlan: Raw JSON path from RoomPlan: $jsonPath');
+        debugPrint('🏠 RoomPlan: JSON path is null: ${jsonPath == null}');
+        debugPrint('🏠 RoomPlan: JSON path is empty: ${jsonPath?.isEmpty ?? true}');
+        debugPrint('🏠 RoomPlan: ===== END JSON FILE PATH DEBUG =====');
         return jsonPath;
       } catch (e) {
-        print('🏠 RoomPlan: Error getting JSON file path: $e');
+        debugPrint('🏠 RoomPlan: Error getting JSON file path: $e');
         return null;
       }
     }
-    print('🏠 RoomPlan: RoomPlan instance is null - cannot get JSON file path');
+    debugPrint('🏠 RoomPlan: RoomPlan instance is null - cannot get JSON file path');
     return null;
   }
 
@@ -1741,25 +1742,25 @@ class RoomPlanService {
   static Future<String?> getUsdzFilePath() async {
     // Return the copied path if available, otherwise try to get from RoomPlan
     if (_currentUsdzPath != null && _currentUsdzPath!.isNotEmpty) {
-      print('🏠 RoomPlan: Returning copied USDZ path: $_currentUsdzPath');
+      debugPrint('🏠 RoomPlan: Returning copied USDZ path: $_currentUsdzPath');
       return _currentUsdzPath;
     }
     
     if (_roomplan != null) {
       try {
         final usdzPath = await _roomplan!.getUsdzFilePath();
-        print('🏠 RoomPlan: ===== USDZ FILE PATH DEBUG =====');
-        print('🏠 RoomPlan: Raw USDZ path from RoomPlan: $usdzPath');
-        print('🏠 RoomPlan: USDZ path is null: ${usdzPath == null}');
-        print('🏠 RoomPlan: USDZ path is empty: ${usdzPath?.isEmpty ?? true}');
-        print('🏠 RoomPlan: ===== END USDZ FILE PATH DEBUG =====');
+        debugPrint('🏠 RoomPlan: ===== USDZ FILE PATH DEBUG =====');
+        debugPrint('🏠 RoomPlan: Raw USDZ path from RoomPlan: $usdzPath');
+        debugPrint('🏠 RoomPlan: USDZ path is null: ${usdzPath == null}');
+        debugPrint('🏠 RoomPlan: USDZ path is empty: ${usdzPath?.isEmpty ?? true}');
+        debugPrint('🏠 RoomPlan: ===== END USDZ FILE PATH DEBUG =====');
         return usdzPath;
       } catch (e) {
-        print('🏠 RoomPlan: Error getting USDZ file path: $e');
+        debugPrint('🏠 RoomPlan: Error getting USDZ file path: $e');
         return null;
       }
     }
-    print('🏠 RoomPlan: RoomPlan instance is null - cannot get USDZ file path');
+    debugPrint('🏠 RoomPlan: RoomPlan instance is null - cannot get USDZ file path');
     return null;
   }
 
@@ -1814,20 +1815,20 @@ class RoomPlanService {
     final indent = '  ' * depth;
     
     if (data is Map<String, dynamic>) {
-      print('$indent🏠 RoomPlan JSON Structure (Map):');
+      debugPrint('$indent🏠 RoomPlan JSON Structure (Map):');
       for (final entry in data.entries) {
         final key = entry.key;
         final value = entry.value;
         
         if (value is Map) {
-          print('$indent  $key: Map with ${value.length} keys');
+          debugPrint('$indent  $key: Map with ${value.length} keys');
           if (depth < maxDepth) {
             _logJSONStructure(value, depth: depth + 1, maxDepth: maxDepth);
           }
         } else if (value is List) {
-          print('$indent  $key: List with ${value.length} items');
+          debugPrint('$indent  $key: List with ${value.length} items');
           if (depth < maxDepth && value.isNotEmpty) {
-            print('$indent    First item type: ${value.first.runtimeType}');
+            debugPrint('$indent    First item type: ${value.first.runtimeType}');
             if (value.first is Map) {
               _logJSONStructure(value.first, depth: depth + 2, maxDepth: maxDepth);
             }
@@ -1835,38 +1836,38 @@ class RoomPlanService {
           
           // Log sample data for walls, doors, windows
           if (key == 'walls' && value.isNotEmpty) {
-            print('$indent    === WALLS SAMPLE ===');
+            debugPrint('$indent    === WALLS SAMPLE ===');
             for (int i = 0; i < value.length && i < 3; i++) {
-              print('$indent    Wall $i: ${value[i]}');
+              debugPrint('$indent    Wall $i: ${value[i]}');
             }
-            print('$indent    === END WALLS SAMPLE ===');
+            debugPrint('$indent    === END WALLS SAMPLE ===');
           } else if (key == 'doors' && value.isNotEmpty) {
-            print('$indent    === DOORS SAMPLE ===');
+            debugPrint('$indent    === DOORS SAMPLE ===');
             for (int i = 0; i < value.length && i < 2; i++) {
-              print('$indent    Door $i: ${value[i]}');
+              debugPrint('$indent    Door $i: ${value[i]}');
             }
-            print('$indent    === END DOORS SAMPLE ===');
+            debugPrint('$indent    === END DOORS SAMPLE ===');
           } else if (key == 'windows' && value.isNotEmpty) {
-            print('$indent    === WINDOWS SAMPLE ===');
+            debugPrint('$indent    === WINDOWS SAMPLE ===');
             for (int i = 0; i < value.length && i < 2; i++) {
-              print('$indent    Window $i: ${value[i]}');
+              debugPrint('$indent    Window $i: ${value[i]}');
             }
-            print('$indent    === END WINDOWS SAMPLE ===');
+            debugPrint('$indent    === END WINDOWS SAMPLE ===');
           }
         } else {
-          print('$indent  $key: ${value.runtimeType} = $value');
+          debugPrint('$indent  $key: ${value.runtimeType} = $value');
         }
       }
     } else if (data is List) {
-      print('$indent🏠 RoomPlan JSON Structure (List with ${data.length} items):');
+      debugPrint('$indent🏠 RoomPlan JSON Structure (List with ${data.length} items):');
       if (data.isNotEmpty) {
-        print('$indent  First item type: ${data.first.runtimeType}');
+        debugPrint('$indent  First item type: ${data.first.runtimeType}');
         if (data.first is Map) {
           _logJSONStructure(data.first, depth: depth + 1, maxDepth: maxDepth);
         }
       }
     } else {
-      print('$indent🏠 RoomPlan JSON Structure: ${data.runtimeType} = $data');
+      debugPrint('$indent🏠 RoomPlan JSON Structure: ${data.runtimeType} = $data');
     }
   }
 

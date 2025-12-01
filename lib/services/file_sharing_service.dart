@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -10,12 +11,12 @@ class FileSharingService {
       final file = File(filePath);
       if (await file.exists()) {
         await Share.shareXFiles([XFile(filePath)], text: 'LiDAR Scan Export');
-        print('✅ File shared successfully: $filePath');
+        debugPrint('✅ File shared successfully: $filePath');
       } else {
-        print('❌ File does not exist: $filePath');
+        debugPrint('❌ File does not exist: $filePath');
       }
     } catch (e) {
-      print('❌ Error sharing file: $e');
+      debugPrint('❌ Error sharing file: $e');
     }
   }
   
@@ -24,9 +25,9 @@ class FileSharingService {
     try {
       final files = filePaths.map((path) => XFile(path)).toList();
       await Share.shareXFiles(files, text: 'LiDAR Scan Exports');
-      print('✅ Files shared successfully: ${filePaths.length} files');
+      debugPrint('✅ Files shared successfully: ${filePaths.length} files');
     } catch (e) {
-      print('❌ Error sharing files: $e');
+      debugPrint('❌ Error sharing files: $e');
     }
   }
   
@@ -74,12 +75,12 @@ class FileSharingService {
       final file = File(filePath);
       if (await file.exists()) {
         await file.delete();
-        print('✅ File deleted: $filePath');
+        debugPrint('✅ File deleted: $filePath');
         return true;
       }
       return false;
     } catch (e) {
-      print('❌ Error deleting file: $e');
+      debugPrint('❌ Error deleting file: $e');
       return false;
     }
   }
@@ -90,7 +91,7 @@ class FileSharingService {
       final directory = await getApplicationDocumentsDirectory();
       return directory.path;
     } catch (e) {
-      print('❌ Error getting documents path: $e');
+      debugPrint('❌ Error getting documents path: $e');
       return '';
     }
   }
@@ -101,7 +102,7 @@ class FileSharingService {
       final documentsPath = await getDocumentsPath();
       return '$documentsPath/LiDAR_Exports';
     } catch (e) {
-      print('❌ Error getting exports path: $e');
+      debugPrint('❌ Error getting exports path: $e');
       return '';
     }
   }

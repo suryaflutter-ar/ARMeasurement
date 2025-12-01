@@ -106,6 +106,9 @@ class LiDARRoomScanHandler: NSObject {
 
         case "clearRoomScan":
             roomScannerController?.clearRoomScan()
+            // Clear controller references to allow new scan to start
+            roomScannerController = nil
+            hybridScanManager = nil
             result(true)
 
         case "getRoomStatistics":

@@ -81,7 +81,7 @@ class _MaterialPickerWidgetState extends State<MaterialPickerWidget> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, -2),
           ),
@@ -235,7 +235,7 @@ class _MaterialPickerWidgetState extends State<MaterialPickerWidget> {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: Colors.blue.withOpacity(0.3),
+                        color: Colors.blue.withValues(alpha: 0.3),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),

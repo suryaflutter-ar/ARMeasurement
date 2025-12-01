@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:vector_math/vector_math_64.dart';
 import '../models/measurement_point.dart';
 
@@ -9,7 +10,7 @@ class OpeningDetector {
     
     if (walls.length < 2) return openings;
     
-    print('🔍 OpeningDetector: Analyzing ${walls.length} walls for openings');
+    debugPrint('🔍 OpeningDetector: Analyzing ${walls.length} walls for openings');
     
     // Detect corners (wall intersections)
     final corners = _detectCorners(walls);
@@ -21,7 +22,7 @@ class OpeningDetector {
       openings.addAll(wallOpenings);
     }
     
-    print('✅ OpeningDetector: Found ${openings.length} openings (${corners.length} corners, ${openings.length - corners.length} doors/windows)');
+    debugPrint('✅ OpeningDetector: Found ${openings.length} openings (${corners.length} corners, ${openings.length - corners.length} doors/windows)');
     
     return openings;
   }
@@ -50,7 +51,7 @@ class OpeningDetector {
               timestamp: DateTime.now(),
             ));
             
-            print('   📐 Found corner at: (${intersection.x.toStringAsFixed(2)}, ${intersection.y.toStringAsFixed(2)}, ${intersection.z.toStringAsFixed(2)})');
+            debugPrint('   📐 Found corner at: (${intersection.x.toStringAsFixed(2)}, ${intersection.y.toStringAsFixed(2)}, ${intersection.z.toStringAsFixed(2)})');
           }
         }
       }
@@ -115,7 +116,7 @@ class OpeningDetector {
           timestamp: DateTime.now(),
         ));
         
-        print('   🚪 Detected potential door opening: ${gap.toStringAsFixed(2)}m gap');
+        debugPrint('   🚪 Detected potential door opening: ${gap.toStringAsFixed(2)}m gap');
       }
     }
     
@@ -152,7 +153,7 @@ class OpeningDetector {
           timestamp: DateTime.now(),
         ));
         
-        print('   🪟 Detected potential window opening: ${gap.toStringAsFixed(2)}m gap');
+        debugPrint('   🪟 Detected potential window opening: ${gap.toStringAsFixed(2)}m gap');
       }
     }
     

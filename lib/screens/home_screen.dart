@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/app_state_bloc.dart';
-import '../bloc/app_state_state.dart';
 import '../bloc/app_state_event.dart';
+import '../bloc/recent_floor_plans_bloc.dart';
+import '../bloc/recent_floor_plans_event.dart';
+import '../bloc/recent_floor_plans_state.dart';
 import '../models/device_capabilities.dart';
 import '../models/floor_plan.dart';
 import '../services/roomplan_service.dart';
@@ -29,6 +32,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Set current screen to home
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AppStateBloc>().add(const SetCurrentScreen(AppScreen.home));
+      // Load recent floor plans when screen initializes
+      context.read<RecentFloorPlansBloc>().add(const LoadRecentFloorPlans());
     });
   }
 
@@ -36,7 +41,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Refresh recent scans when returning to home screen
-    setState(() {});
+    context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+  }
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Refresh when widget is updated
+    context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
   }
 
   @override
@@ -63,6 +75,180 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _showFABDialog(BuildContext context) {
+    // Detect device type (iPad vs iPhone)
+    final shortestSide = MediaQuery.of(context).size.shortestSide;
+    final isTablet = shortestSide >= 600;
+    
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: const Color(0xFFF5F5F5), // Same as screen background
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Container(
+          width: isTablet 
+              ? MediaQuery.of(context).size.width * 0.65  // iPad: 65% width
+              : MediaQuery.of(context).size.width * 0.85, // iPhone: 85% width (increased)
+          constraints: BoxConstraints(
+            minHeight: isTablet ? 700 : 500,  // Increased for 4 options
+            maxHeight: isTablet ? 900 : 700,  // Increased for 4 options
+          ),
+          padding: EdgeInsets.all(isTablet ? 24 : 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Create Project',
+                style: TextStyle(
+                  fontSize: isTablet ? 24 : 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: isTablet ? 24 : 20),
+              // 1. Instant Floor Plan
+              ListTile(
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 16 : 12,
+                  vertical: isTablet ? 12 : 10,
+                ),
+                leading: Image.asset(
+                  'assets/icons/floor_plan.png',
+                  width: isTablet ? 32 : 28,
+                  height: isTablet ? 32 : 28,
+                  fit: BoxFit.contain,
+                ),
+                title: Text(
+                  'Instant Floor Plan',
+                  style: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Generate a clean 2D floor layout from a single scan pass with automatic room boundary detection.',
+                  style: TextStyle(fontSize: isTablet ? 12 : 11),
+                ),
+                trailing: Icon(
+                  Icons.arrow_forward_ios,
+                  size: isTablet ? 18 : 16,
+                  color: Colors.grey.shade600,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _startQuickScan();
+                },
+              ),
+              SizedBox(height: isTablet ? 8 : 6),
+              // 2. Photogrammetry + LiDAR Space
+              ListTile(
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 16 : 12,
+                  vertical: isTablet ? 12 : 10,
+                ),
+                leading: Image.asset(
+                  'assets/icons/3d_mesh.png',
+                  width: isTablet ? 32 : 28,
+                  height: isTablet ? 32 : 28,
+                  fit: BoxFit.contain,
+                ),
+                title: Text(
+                  'Photogrammetry + LiDAR Space',
+                  style: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Capture high-resolution spatial data by blending LiDAR depth with photogrammetry textures for realistic detail.',
+                  style: TextStyle(fontSize: isTablet ? 12 : 11),
+                ),
+                trailing: Icon(
+                  Icons.arrow_forward_ios,
+                  size: isTablet ? 18 : 16,
+                  color: Colors.grey.shade600,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _startLiDARRoomScan(scanMode: ScanMode.photogrammetry);
+                },
+              ),
+              SizedBox(height: isTablet ? 8 : 6),
+              // 3. Metal TSDF + LiDAR Reconstruction
+              ListTile(
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 16 : 12,
+                  vertical: isTablet ? 12 : 10,
+                ),
+                leading: Image.asset(
+                  'assets/icons/3d_reconstruction.png',
+                  width: isTablet ? 32 : 28,
+                  height: isTablet ? 32 : 28,
+                  fit: BoxFit.contain,
+                ),
+                title: Text(
+                  'Metal TSDF + LiDAR Reconstruction',
+                  style: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Reconstruct accurate 3D rooms using GPU-accelerated TSDF fusion combined with LiDAR depth frames.',
+                  style: TextStyle(fontSize: isTablet ? 12 : 11),
+                ),
+                trailing: Icon(
+                  Icons.arrow_forward_ios,
+                  size: isTablet ? 18 : 16,
+                  color: Colors.grey.shade600,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _startLiDARRoomScan(scanMode: ScanMode.metalTSDF);
+                },
+              ),
+              SizedBox(height: isTablet ? 8 : 6),
+              // 4. Floor Plan + 3D Mesh
+              ListTile(
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 16 : 12,
+                  vertical: isTablet ? 12 : 10,
+                ),
+                leading: Image.asset(
+                  'assets/icons/3dandfloorplan.png',
+                  width: isTablet ? 32 : 28,
+                  height: isTablet ? 32 : 28,
+                  fit: BoxFit.contain,
+                ),
+                title: Text(
+                  'Floor Plan + 3D Mesh',
+                  style: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Produce a complete deliverable containing both the 2D floor plan and the textured 3D mesh model.',
+                  style: TextStyle(fontSize: isTablet ? 12 : 11),
+                ),
+                trailing: Icon(
+                  Icons.arrow_forward_ios,
+                  size: isTablet ? 18 : 16,
+                  color: Colors.grey.shade600,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _startLiDARRoomScan(); // Using LiDAR Room Scan for now
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
 
 
   @override
@@ -78,336 +264,89 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5), // Different white (off-white)
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 32),
-              BlocBuilder<AppStateBloc, AppState>(
-                builder: (context, state) => _buildDeviceCapabilities(state),
-              ),
-              const SizedBox(height: 32),
-              _buildScanningOptions(),
-              const SizedBox(height: 32),
-              _buildRecentScansSection(),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final screenHeight = constraints.maxHeight;
+            // Detect device type (iPad vs iPhone)
+            final shortestSide = MediaQuery.of(context).size.shortestSide;
+            final isTablet = shortestSide >= 600;
+            
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Fixed header at top
+                Padding(
+                  padding: EdgeInsets.only(
+                    left: 24,
+                    right: 24,
+                    top: isTablet ? 24 : 0,
+                    bottom: 16,
+                  ),
+                  child: _buildHeader(),
+                ),
+                // Scrollable content
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      left: 24,
+                      right: 24,
+                      bottom: isTablet ? 24 : 0,
+                    ),
+                    child: _buildRecentScansSection(screenHeight: screenHeight),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
-      /*floatingActionButton: BlocBuilder<AppStateBloc, AppState>(
-        builder: (context, state) => FloatingActionButton.extended(
-          onPressed: () => _startARMeasurement(),
-          icon: const Icon(Icons.speed),
-          label: const Text('Quick Start'),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showFABDialog(context),
+        backgroundColor: Colors.black,
+        child: const Icon(
+          Icons.add,
+          color: Colors.white,
         ),
-      ),*/
+      ),
     );
   }
 
   Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        // Logo in black color with left margin
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.mode(
+              Colors.black,
+              BlendMode.srcIn,
             ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.view_in_ar,
-            color: Colors.white,
-            size: 24,
+            child: Image.asset(
+              'assets/icons/logo.png',
+              width: 50,
+              height: 50,
+              fit: BoxFit.contain,
+            ),
           ),
         ),
-        const SizedBox(height: 16),
+        // AR FLOOR PLAN text
         const Text(
-          'Welcome back!',
+          'AR FLOOR PLAN',
           style: TextStyle(
-            fontSize: 28,
+            fontSize: 24,
             fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Ready to measure your space?',
-          style: TextStyle(
-            fontSize: 16,
-            color: Colors.grey.shade600,
+            color: Colors.black,
+            letterSpacing: 1.2,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildDeviceCapabilities(AppState appState) {
-    if (appState.isLoadingCapabilities) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 16),
-              Text('Detecting device capabilities...'),
-            ],
-          ),
-        ),
-      );
-    }
-    
-    if (appState.capabilitiesError != null) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              const Icon(Icons.error, color: Colors.red),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text('Error: ${appState.capabilitiesError}'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    
-    final capabilities = appState.deviceCapabilities;
-    if (capabilities == null) {
-      return const SizedBox.shrink();
-    }
-    
-    return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    capabilities.hasLiDAR 
-                        ? Icons.sensors 
-                        : Icons.camera_alt,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Device Capabilities',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildCapabilityRow(
-                'LiDAR Scanner',
-                capabilities.hasLiDAR,
-                'Advanced 3D scanning',
-              ),
-              _buildCapabilityRow(
-                'Depth Camera',
-                capabilities.hasDepthCamera,
-                'Enhanced depth perception',
-              ),
-              _buildCapabilityRow(
-                'AR Support',
-                capabilities.supportsBasicAR,
-                'Augmented reality features',
-              ),
-              _buildCapabilityRow(
-                'Apple RoomPlan',
-                capabilities.supportsRoomPlan,
-                'Professional room scanning (iOS 16.0+ with LiDAR)',
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.recommend,
-                          size: 16,
-                          color: Theme.of(context).primaryColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Recommended: ${_getModeDisplayName(capabilities.recommendedMode)}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(context).primaryColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Device: ${capabilities.deviceModel}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).primaryColor.withOpacity(0.7),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-    );
-  }
-
-  Widget _buildCapabilityRow(String title, bool available, String description) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Icon(
-            available ? Icons.check_circle : Icons.cancel,
-            size: 20,
-            color: available ? Colors.green : Colors.grey,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScanningOptions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Scanning Options',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 16),
-        _buildScanButton(
-          title: 'Quick Scan',
-          description: 'Fast 3D room model\nClean USDZ + JSON\n2-3 minutes',
-          icon: Icons.speed,
-          color: const Color(0xFF10B981),
-          onTap: () => _startQuickScan(),
-        ),
-        
-        const SizedBox(height: 16),
-        
-        _buildScanButton(
-          title: 'LiDAR Room Scan',
-          description: 'LiDAR-enhanced scanning\nHigh precision 3D mesh\nEnhanced depth detection',
-          icon: Icons.sensors,
-          color: const Color(0xFF6366F1),
-          onTap: () => _startLiDARRoomScan(),
-        ),
-        
-        const SizedBox(height: 24),
-        
-      ],
-    );
-  }
-
-  Widget _buildScanButton({
-    required String title,
-    required String description,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      icon,
-                      color: color,
-                      size: 24,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.arrow_forward,
-                    color: color,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                description,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  height: 1.4,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // Removed _buildDeviceCapabilities, _buildCapabilityRow, _buildScanningOptions, and _buildScanButton methods
 
   void _startQuickScan() async {
     try {
@@ -450,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       
       // Listen for scan completion and cancellation
       RoomPlanService.statusStream.listen((status) {
-        print('🔍 RoomPlan Status: $status');
+        debugPrint('🔍 RoomPlan Status: $status');
         if (status.contains('completed') || status.contains('finished')) {
           Future.delayed(const Duration(seconds: 2), () {
             if (mounted) {
@@ -486,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _startLiDARRoomScan() async {
+  void _startLiDARRoomScan({ScanMode? scanMode}) async {
     try {
       // Check if device has LiDAR
       final capabilities = context.read<AppStateBloc>().state.deviceCapabilities;
@@ -507,7 +446,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => const LiDARRoomScannerScreen(),
+            builder: (context) => LiDARRoomScannerScreen(scanMode: scanMode),
             settings: const RouteSettings(name: '/lidar-room-scanner'),
           ),
         );
@@ -602,165 +541,141 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
 
 
-  String _getModeDisplayName(MeasurementMode mode) {
-    switch (mode) {
-      case MeasurementMode.roomPlan:
-        return 'Apple RoomPlan';
-      case MeasurementMode.lidar:
-        return 'LiDAR Scanning';
-      case MeasurementMode.depthCamera:
-        return 'Depth Camera';
-      case MeasurementMode.basicAR:
-        return 'AR Measurement';
-      case MeasurementMode.photoProcessing:
-        return 'Photo Processing';
-    }
-  }
+  // Removed _getModeDisplayName method
 
   void _addDebugLog(String message) {
     final timestamp = DateTime.now().toString().substring(11, 19);
     final logMessage = '[$timestamp] $message';
-    print(logMessage); // Console log
+    debugPrint(logMessage); // Console log
   }
 
 
-  Widget _buildRecentScansSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Expanded(
+  Widget _buildRecentScansSection({double? screenHeight}) {
+    return BlocBuilder<RecentFloorPlansBloc, RecentFloorPlansState>(
+      builder: (context, state) {
+        if (state is RecentFloorPlansLoading) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (state is RecentFloorPlansError) {
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Recent Scans',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
+                'Error loading recent scans: ${state.message}',
+                style: TextStyle(color: Colors.red.shade700),
               ),
             ),
-            Flexible(
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _clearAllFloorPlans(),
-                    icon: const Icon(Icons.clear_all, size: 16),
-                    label: const Text('Clear Cache'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _showAllScans(),
-                    icon: const Icon(Icons.arrow_forward, size: 16),
-                    label: const Text('View All'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        FutureBuilder<List<RecentFloorPlan>>(
-          future: FloorPlanStorageService.getRecentFloorPlans(),
-          builder: (context, snapshot) {
-            print('🔍 Recent Scans Debug: Connection state: ${snapshot.connectionState}');
-            print('🔍 Recent Scans Debug: Has data: ${snapshot.hasData}');
-            print('🔍 Recent Scans Debug: Has error: ${snapshot.hasError}');
-            if (snapshot.hasError) {
-              print('🔍 Recent Scans Debug: Error: ${snapshot.error}');
-            }
-            if (snapshot.hasData) {
-              print('🔍 Recent Scans Debug: Data count: ${snapshot.data?.length ?? 0}');
-            }
-            
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
-                ),
-              );
-            }
+          );
+        }
 
-            if (snapshot.hasError) {
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Error loading recent scans: ${snapshot.error}',
-                    style: TextStyle(color: Colors.red.shade700),
-                  ),
-                ),
-              );
-            }
-
-            final recentPlans = snapshot.data ?? [];
+        final recentPlans = state is RecentFloorPlansLoaded ? state.plans : [];
 
             if (recentPlans.isEmpty) {
-              return Card(
-                color: Colors.grey.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.history,
-                        size: 48,
-                        color: Colors.grey.shade400,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No recent scans',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.grey.shade600,
+              // Responsive sizing: less on mobile, more on tablet
+              final shortestSide = MediaQuery.of(context).size.shortestSide;
+              final isTablet = shortestSide >= 600;
+              
+              // Calculate available height for centering
+              final headerHeight = 80.0; // Approximate header height
+              final topPadding = 24.0; // Top padding
+              final headerSpacing = 32.0; // Spacing between header and content
+              final bottomPadding = 24.0; // Bottom padding
+              final availableHeight = (screenHeight ?? MediaQuery.of(context).size.height) - 
+                                      headerHeight - 
+                                      topPadding - 
+                                      headerSpacing - 
+                                      bottomPadding;
+              
+              return SizedBox(
+                height: availableHeight > 0 ? availableHeight : 400,
+                width: double.infinity,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: isTablet ? 120 : 100,
+                          height: isTablet ? 120 : 100,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.home,
+                            size: isTablet ? 64 : 56,
+                            color: Colors.grey.shade400,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Start scanning to see your floor plans here',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade500,
+                        //SizedBox(height: isTablet ? 12 : 8),
+                        Text(
+                          'No Projects Yet',
+                          style: TextStyle(
+                            fontSize: isTablet ? 20 : 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade700,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          'Tap the + button to start your first scan',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: isTablet ? 14 : 13,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
             }
 
-            // Show only the 3 most recent scans
-            final displayedPlans = recentPlans.take(3).toList();
+            // Calculate crossAxisCount based on screen size (responsive for iPad/iPhone)
+            final shortestSide = MediaQuery.of(context).size.shortestSide;
+            // Tablet: 3 items, Mobile: 2 items
+            final crossAxisCount = shortestSide >= 600 ? 3 : 2;
 
-            return Column(
-              children: displayedPlans.map((plan) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildRecentScanCard(plan),
-                );
-              }).toList(),
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.85,
+              ),
+              itemCount: recentPlans.length,
+              itemBuilder: (context, index) {
+                return _buildRecentScanCard(recentPlans[index]);
+              },
             );
-          },
-        ),
-      ],
+      },
     );
   }
 
   Widget _buildRecentScanCard(RecentFloorPlan plan) {
-    final daysAgo = DateTime.now().difference(plan.createdAt).inDays;
-    final timeAgo = daysAgo == 0
-        ? 'Today'
-        : daysAgo == 1
-            ? 'Yesterday'
-            : '$daysAgo days ago';
+    // Format date as "Date Month Year" (e.g., "15 Jun 2024" or "5 Nov 2024")
+    final monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    final date = plan.createdAt;
+    final monthName = monthNames[date.month - 1];
+    final timeAgo = '${date.day} $monthName ${date.year}';
 
     return Card(
-      elevation: 2,
+      color: Colors.white.withValues(alpha: 0.9),
+      elevation: 0.1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
@@ -769,111 +684,277 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+              // 3D Model Preview in center
+              Expanded(
+                child: Center(
+                  child: SizedBox(
+                    //height: 280,
+                    width: double.infinity,
+                    child: IgnorePointer(
+                      child: _build3DPreview(plan),
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.apartment,
-                  color: Colors.white,
-                  size: 28,
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      plan.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.access_time,
-                          size: 14,
+                          size: 16,
                           color: Colors.grey.shade600,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          timeAgo,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade600,
+                        Flexible(
+                          child: Text(
+                            timeAgo,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'view') {
-                    _loadAndViewFloorPlan(plan.id);
-                  } else if (value == 'regenerate') {
-                    _regenerateFloorPlan(plan.id);
-                  } else if (value == 'delete') {
-                    _deleteFloorPlan(plan.id);
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'view',
-                    child: Row(
-                      children: [
-                        Icon(Icons.visibility, size: 16),
-                        SizedBox(width: 8),
-                        Text('View'),
-                      ],
-                    ),
                   ),
-                  const PopupMenuItem(
-                    value: 'regenerate',
-                    child: Row(
-                      children: [
-                        Icon(Icons.refresh, size: 16),
-                        SizedBox(width: 8),
-                        Text('Regenerate'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete, size: 16, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('Delete', style: TextStyle(color: Colors.red)),
-                      ],
+                  PopupMenuButton<String>(
+                    color: Colors.white,
+                    onSelected: (value) {
+                      if (value == 'view') {
+                        _loadAndViewFloorPlan(plan.id);
+                      } else if (value == 'regenerate') {
+                        _regenerateFloorPlan(plan.id);
+                      } else if (value == 'delete') {
+                        _deleteFloorPlan(plan.id);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'view',
+                        child: Row(
+                          children: [
+                            Icon(Icons.visibility, size: 16),
+                            SizedBox(width: 8),
+                            Text('View'),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'regenerate',
+                        child: Row(
+                          children: [
+                            Icon(Icons.refresh, size: 16),
+                            SizedBox(width: 8),
+                            Text('Regenerate'),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete, size: 16, color: Colors.red),
+                            SizedBox(width: 8),
+                            Text('Delete', style: TextStyle(color: Colors.red)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: Colors.black,
                     ),
                   ),
                 ],
-                child: Icon(
-                  Icons.more_vert,
-                  size: 16,
-                  color: Colors.grey.shade400,
-                ),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _build3DPreview(RecentFloorPlan plan) {
+    // First check if usdzFilePath is empty in the plan itself
+    if (plan.usdzFilePath.isEmpty) {
+      // Show Processing state if model path is not available
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.view_in_ar,
+              size: 32,
+              color: Colors.black,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Processing',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.black,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Resolve USDZ file path
+    return FutureBuilder<String?>(
+      future: _resolveUsdzPath(plan),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+
+        final usdzPath = snapshot.data;
+        if (usdzPath == null || usdzPath.isEmpty) {
+          // Show Processing state if model is not available
+          return Container(
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.view_in_ar,
+                  size: 32,
+                  color: Colors.grey.shade400,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Processing',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.black,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // Check if file exists
+        final file = File(usdzPath);
+        if (!file.existsSync()) {
+          // Show Processing state if file doesn't exist
+          return Container(
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.view_in_ar,
+                  size: 32,
+                  color: Colors.grey.shade400,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Processing',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.black,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // Display 3D model using UiKitView for iOS
+        if (Platform.isIOS) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              color: Colors.grey.shade100,
+              child: UiKitView(
+                key: ValueKey('usdz_${plan.id}_$usdzPath'),
+                viewType: 'usdz-viewer',
+                creationParams: {
+                  'usdzFilePath': usdzPath,
+                  'zoomFactor': 1, // Moderate zoom for card preview
+                },
+                creationParamsCodec: const StandardMessageCodec(),
+              ),
+            ),
+          );
+        }
+
+        // Fallback for non-iOS
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Center(
+            child: Text('3D Preview\n(iOS only)'),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String?> _resolveUsdzPath(RecentFloorPlan plan) async {
+    try {
+      // If usdzFilePath is empty, return null immediately (model is processing)
+      if (plan.usdzFilePath.isEmpty) {
+        return null;
+      }
+      
+      if (plan.usdzFilePath.isNotEmpty) {
+        final resolvedPath = await FloorPlanStorageService.resolveStoredPath(plan.usdzFilePath);
+        if (resolvedPath != null && await File(resolvedPath).exists()) {
+          return resolvedPath;
+        }
+      }
+      // Try fallback path only if usdzFilePath was not empty (legacy data)
+      final fallbackPath = 'floor_plans/${plan.id}/model.usdz';
+      final resolvedFallback = await FloorPlanStorageService.resolveStoredPath(fallbackPath);
+      if (resolvedFallback != null && await File(resolvedFallback).exists()) {
+        return resolvedFallback;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
   }
 
   Future<void> _loadAndViewFloorPlan(String floorPlanId) async {
@@ -986,14 +1067,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _showAllScans() {
-    // TODO: Navigate to a dedicated screen showing all scans
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('View all scans feature coming soon!'),
-      ),
-    );
-  }
+  // Removed _showAllScans method
 
   Future<void> _regenerateFloorPlan(String floorPlanId) async {
     try {
@@ -1011,6 +1085,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Delete the cached floor plan
       await FloorPlanStorageService.deleteFloorPlan(floorPlanId);
       _addDebugLog('🗑️ Deleted cached floor plan');
+      
+      // Refresh recent floor plans BLoC
+      if (mounted) {
+        context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+      }
       
       // Navigate to RoomPlan screen to regenerate
       if (mounted) {
@@ -1063,15 +1142,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final deleted = await FloorPlanStorageService.deleteFloorPlan(floorPlanId);
         
         if (deleted) {
+          // Refresh recent floor plans BLoC
           if (mounted) {
+            context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+            
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Floor plan deleted successfully'),
                 backgroundColor: Colors.green,
               ),
             );
-            // Refresh the recent scans list
-            setState(() {});
           }
         } else {
           throw Exception('Failed to delete floor plan');
@@ -1089,57 +1169,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _clearAllFloorPlans() async {
-    // Show confirmation dialog
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear All Floor Plans'),
-        content: const Text('Are you sure you want to delete all cached floor plans? This will force regeneration from JSON data. This action cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
-            child: const Text('Clear All'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      try {
-        final cleared = await FloorPlanStorageService.clearAllFloorPlans();
-        
-        if (cleared) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('All floor plans cleared successfully. Next scan will regenerate from JSON data.'),
-                backgroundColor: Colors.green,
-              ),
-            );
-            // Refresh the recent scans list
-            setState(() {});
-          }
-        } else {
-          throw Exception('Failed to clear floor plans');
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error clearing floor plans: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    }
-  }
+  // Removed _clearAllFloorPlans method
 
 
 }

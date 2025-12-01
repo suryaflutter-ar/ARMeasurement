@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:vector_math/vector_math_64.dart';
 import '../models/measurement_point.dart';
 import '../models/room.dart';
@@ -13,7 +14,7 @@ class RoomReconstructionService {
       return _createEmptyRoom(roomId, roomName);
     }
 
-    print('🏠 RoomReconstruction: Reconstructing room from ${rawPoints.length} points');
+    debugPrint('🏠 RoomReconstruction: Reconstructing room from ${rawPoints.length} points');
 
     // Step 1: Separate points by type and priority
     final floorPolygonPoints = rawPoints.where((p) => 
@@ -31,75 +32,75 @@ class RoomReconstructionService {
     final openingPoints = rawPoints.where((p) => p.type == MeasurementType.opening).toList();
     final cornerPoints = rawPoints.where((p) => p.type == MeasurementType.corner).toList();
 
-    print('🏠 RoomReconstruction: Floor polygon: ${floorPolygonPoints.length}, Walls: ${wallPoints.length}, Doors: ${doorPoints.length}, Windows: ${windowPoints.length}, Openings: ${openingPoints.length}, Corners: ${cornerPoints.length}');
+    debugPrint('🏠 RoomReconstruction: Floor polygon: ${floorPolygonPoints.length}, Walls: ${wallPoints.length}, Doors: ${doorPoints.length}, Windows: ${windowPoints.length}, Openings: ${openingPoints.length}, Corners: ${cornerPoints.length}');
     
     // Debug: Log all door details
     for (int i = 0; i < doorPoints.length; i++) {
       final door = doorPoints[i];
-      print('🏠 RoomReconstruction: Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('🏠 RoomReconstruction: Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
     }
     
     // Debug: Check if floor polygon points are being found
     if (floorPolygonPoints.isEmpty) {
-      print('🏠 RoomReconstruction: WARNING - No floor polygon points found!');
-      print('🏠 RoomReconstruction: All wall points:');
+      debugPrint('🏠 RoomReconstruction: WARNING - No floor polygon points found!');
+      debugPrint('🏠 RoomReconstruction: All wall points:');
       for (int i = 0; i < rawPoints.where((p) => p.type == MeasurementType.wall).length; i++) {
         final point = rawPoints.where((p) => p.type == MeasurementType.wall).elementAt(i);
-        print('🏠 RoomReconstruction: Wall $i: source=${point.metadata?['source']}, type=${point.type}');
+        debugPrint('🏠 RoomReconstruction: Wall $i: source=${point.metadata?['source']}, type=${point.type}');
       }
     } else {
-      print('🏠 RoomReconstruction: SUCCESS - Found ${floorPolygonPoints.length} floor polygon points');
+      debugPrint('🏠 RoomReconstruction: SUCCESS - Found ${floorPolygonPoints.length} floor polygon points');
     }
 
     // Step 2: Prioritize floor polygon corners for room boundary
     List<MeasurementPoint> boundaryPoints;
     if (floorPolygonPoints.length >= 3) {
-      print('🏠 RoomReconstruction: Using ${floorPolygonPoints.length} floor polygon corners for room boundary');
+      debugPrint('🏠 RoomReconstruction: Using ${floorPolygonPoints.length} floor polygon corners for room boundary');
       // Log floor polygon corner coordinates
       for (int i = 0; i < floorPolygonPoints.length; i++) {
         final point = floorPolygonPoints[i];
-        print('🏠 RoomReconstruction: Floor corner $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.y.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
+        debugPrint('🏠 RoomReconstruction: Floor corner $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.y.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
       }
       boundaryPoints = floorPolygonPoints;
     } else {
-      print('🏠 RoomReconstruction: Using wall/corner points for room boundary (${wallPoints.length + cornerPoints.length} points)');
+      debugPrint('🏠 RoomReconstruction: Using wall/corner points for room boundary (${wallPoints.length + cornerPoints.length} points)');
       boundaryPoints = [...wallPoints, ...cornerPoints];
     }
     
     if (boundaryPoints.length < 3) {
-      print('🏠 RoomReconstruction: Not enough boundary points (${boundaryPoints.length}), creating empty room');
+      debugPrint('🏠 RoomReconstruction: Not enough boundary points (${boundaryPoints.length}), creating empty room');
       return _createEmptyRoom(roomId, roomName);
     }
 
     // Step 3: Create room boundary (use floor polygon only for clean shape)
     List<MeasurementPoint> optimizedWalls;
     if (floorPolygonPoints.length >= 3) {
-      print('🏠 RoomReconstruction: Using floor polygon only for clean room boundary');
+      debugPrint('🏠 RoomReconstruction: Using floor polygon only for clean room boundary');
       // Use only floor polygon corners for the room boundary to maintain clean shape
       optimizedWalls = List<MeasurementPoint>.from(floorPolygonPoints);
-      print('🏠 RoomReconstruction: Using ${optimizedWalls.length} floor polygon corners for room boundary');
+      debugPrint('🏠 RoomReconstruction: Using ${optimizedWalls.length} floor polygon corners for room boundary');
     } else {
-      print('🏠 RoomReconstruction: Applying convex hull algorithm to wall/corner points');
+      debugPrint('🏠 RoomReconstruction: Applying convex hull algorithm to wall/corner points');
       optimizedWalls = _createOptimizedBoundary(boundaryPoints);
     }
-    print('🏠 RoomReconstruction: Optimized to ${optimizedWalls.length} wall points');
+    debugPrint('🏠 RoomReconstruction: Optimized to ${optimizedWalls.length} wall points');
 
     // Step 4: Calculate room properties using floor polygon walls for accurate area
     final area = _calculatePolygonArea(optimizedWalls);
     final perimeter = _calculatePerimeter(optimizedWalls);
     final center = _calculateCentroid(optimizedWalls);
     
-    print('🏠 RoomReconstruction: Area calculation using ${optimizedWalls.length} floor polygon walls');
-    print('🏠 RoomReconstruction: Floor polygon wall positions:');
+    debugPrint('🏠 RoomReconstruction: Area calculation using ${optimizedWalls.length} floor polygon walls');
+    debugPrint('🏠 RoomReconstruction: Floor polygon wall positions:');
     for (int i = 0; i < optimizedWalls.length; i++) {
       final wall = optimizedWalls[i];
-      print('🏠 RoomReconstruction: Wall $i: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
+      debugPrint('🏠 RoomReconstruction: Wall $i: (${wall.position.x.toStringAsFixed(2)}, ${wall.position.z.toStringAsFixed(2)})');
     }
 
-    print('🏠 RoomReconstruction: Room area: ${area.toStringAsFixed(2)}m², perimeter: ${perimeter.toStringAsFixed(2)}m');
+    debugPrint('🏠 RoomReconstruction: Room area: ${area.toStringAsFixed(2)}m², perimeter: ${perimeter.toStringAsFixed(2)}m');
 
     // Step 5: Position doors, windows, and openings on walls
-    print('🏠 RoomReconstruction: BEFORE positioning - ${doorPoints.length} doors, ${windowPoints.length} windows, ${openingPoints.length} openings');
+    debugPrint('🏠 RoomReconstruction: BEFORE positioning - ${doorPoints.length} doors, ${windowPoints.length} windows, ${openingPoints.length} openings');
     
     // For door matching, we need both floor polygon walls AND actual walls from JSON
     // Floor polygon walls provide clean room shape, actual walls provide door parent IDs
@@ -111,18 +112,18 @@ class RoomReconstructionService {
       m.metadata?['source'] == 'wall_transform'
     ).toList();
     
-    print('🏠 RoomReconstruction: Adding ${actualWalls.length} actual walls for door matching');
+    debugPrint('🏠 RoomReconstruction: Adding ${actualWalls.length} actual walls for door matching');
     for (final wall in actualWalls) {
       allWallsForMatching.add(wall);
-      print('🏠 RoomReconstruction: Added actual wall for matching: ${wall.id}');
+      debugPrint('🏠 RoomReconstruction: Added actual wall for matching: ${wall.id}');
     }
     
     final positionedDoors = _positionOnWalls(doorPoints, allWallsForMatching);
     final positionedWindows = _positionOnWalls(windowPoints, allWallsForMatching);
     final positionedOpenings = _positionOnWalls(openingPoints, allWallsForMatching);
 
-    print('🏠 RoomReconstruction: AFTER positioning - ${positionedDoors.length} doors, ${positionedWindows.length} windows, ${positionedOpenings.length} openings');
-    print('🏠 RoomReconstruction: Final room - ${optimizedWalls.length} walls, ${positionedDoors.length} doors, ${positionedWindows.length} windows, ${positionedOpenings.length} openings');
+    debugPrint('🏠 RoomReconstruction: AFTER positioning - ${positionedDoors.length} doors, ${positionedWindows.length} windows, ${positionedOpenings.length} openings');
+    debugPrint('🏠 RoomReconstruction: Final room - ${optimizedWalls.length} walls, ${positionedDoors.length} doors, ${positionedWindows.length} windows, ${positionedOpenings.length} openings');
 
     // Create final room with both floor polygon walls (for shape) and actual walls (for door matching)
     final finalWalls = List<MeasurementPoint>.from(optimizedWalls);
@@ -140,10 +141,10 @@ class RoomReconstructionService {
     );
     if (referenceOrigin.id == 'reference_origin') {
       finalWalls.add(referenceOrigin);
-      print('🧭 RoomReconstruction: Added reference origin for rotation (${referenceOrigin.metadata?['rotationDegrees']}°)');
+      debugPrint('🧭 RoomReconstruction: Added reference origin for rotation (${referenceOrigin.metadata?['rotationDegrees']}°)');
     }
     
-    print('🏠 RoomReconstruction: Final room includes ${optimizedWalls.length} floor polygon walls + ${actualWalls.length} actual walls = ${finalWalls.length} total walls');
+    debugPrint('🏠 RoomReconstruction: Final room includes ${optimizedWalls.length} floor polygon walls + ${actualWalls.length} actual walls = ${finalWalls.length} total walls');
 
     return Room(
       id: roomId,
@@ -164,21 +165,21 @@ class RoomReconstructionService {
   static List<MeasurementPoint> _createOptimizedBoundary(List<MeasurementPoint> points) {
     if (points.length < 3) return points;
 
-    print('🏠 RoomReconstruction: Creating boundary from ${points.length} points');
+    debugPrint('🏠 RoomReconstruction: Creating boundary from ${points.length} points');
 
     // Step 1: Convert to 2D points (X, Z plane)
     final points2D = points.map((p) => Vector2(p.position.x, p.position.z)).toList();
     
     // Step 2: Apply convex hull algorithm
     final hullIndices = _convexHull(points2D);
-    print('🏠 RoomReconstruction: Convex hull found ${hullIndices.length} boundary points');
+    debugPrint('🏠 RoomReconstruction: Convex hull found ${hullIndices.length} boundary points');
     
     // Step 3: Get hull points
     final hullPoints = hullIndices.map((i) => points[i]).toList();
     
     // Step 4: For RoomPlan data, try to create a more rectangular room
     final optimizedPoints = _optimizeRoomPlanBoundary(hullPoints);
-    print('🏠 RoomReconstruction: Optimized to ${optimizedPoints.length} final boundary points');
+    debugPrint('🏠 RoomReconstruction: Optimized to ${optimizedPoints.length} final boundary points');
     
     return optimizedPoints;
   }
@@ -187,7 +188,7 @@ class RoomReconstructionService {
   static List<MeasurementPoint> _optimizeRoomPlanBoundary(List<MeasurementPoint> hullPoints) {
     if (hullPoints.length < 3) return hullPoints;
 
-    print('🏠 RoomReconstruction: Optimizing RoomPlan boundary with ${hullPoints.length} points');
+    debugPrint('🏠 RoomReconstruction: Optimizing RoomPlan boundary with ${hullPoints.length} points');
     
     // For RoomPlan data, preserve the actual room shape instead of forcing a rectangle
     // The convex hull already gives us the room boundary, so we'll use that
@@ -195,12 +196,12 @@ class RoomReconstructionService {
     // Sort points to create a proper polygon (clockwise or counter-clockwise)
     final sortedPoints = _sortPointsForPolygon(hullPoints);
     
-    print('🏠 RoomReconstruction: Preserved actual room shape with ${sortedPoints.length} points');
+    debugPrint('🏠 RoomReconstruction: Preserved actual room shape with ${sortedPoints.length} points');
     
     // Log the room shape for debugging
     for (int i = 0; i < sortedPoints.length; i++) {
       final point = sortedPoints[i];
-      print('🏠 RoomReconstruction: Point $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
+      debugPrint('🏠 RoomReconstruction: Point $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
     }
     
     return sortedPoints;
@@ -210,11 +211,11 @@ class RoomReconstructionService {
   static List<MeasurementPoint> _sortPointsForPolygon(List<MeasurementPoint> points) {
     if (points.length < 3) return points;
     
-    print('🏠 RoomReconstruction: Sorting ${points.length} points for polygon');
+    debugPrint('🏠 RoomReconstruction: Sorting ${points.length} points for polygon');
     
     // Calculate centroid
     final centroid = _calculateCentroid(points);
-    print('🏠 RoomReconstruction: Centroid: (${centroid.x.toStringAsFixed(2)}, ${centroid.z.toStringAsFixed(2)})');
+    debugPrint('🏠 RoomReconstruction: Centroid: (${centroid.x.toStringAsFixed(2)}, ${centroid.z.toStringAsFixed(2)})');
     
     // Sort points by angle from centroid
     final sortedPoints = List<MeasurementPoint>.from(points);
@@ -227,7 +228,7 @@ class RoomReconstructionService {
     // Log sorted points for debugging
     for (int i = 0; i < sortedPoints.length; i++) {
       final point = sortedPoints[i];
-      print('🏠 RoomReconstruction: Sorted point $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
+      debugPrint('🏠 RoomReconstruction: Sorted point $i: (${point.position.x.toStringAsFixed(2)}, ${point.position.z.toStringAsFixed(2)})');
     }
     
     return sortedPoints;
@@ -302,7 +303,7 @@ class RoomReconstructionService {
   static List<MeasurementPoint> _positionOnWalls(List<MeasurementPoint> features, List<MeasurementPoint> walls) {
     if (features.isEmpty || walls.length < 2) return features;
 
-    print('🏠 RoomReconstruction: Positioning ${features.length} features on ${walls.length} walls');
+    debugPrint('🏠 RoomReconstruction: Positioning ${features.length} features on ${walls.length} walls');
 
     return features.map((feature) {
       // First, try to find the exact parent wall by ID
@@ -312,9 +313,9 @@ class RoomReconstructionService {
           parentWall = walls.firstWhere(
             (wall) => wall.id == feature.parentIdentifier,
           );
-          print('🏠 RoomReconstruction: Found parent wall ${parentWall.id} for ${feature.type} "${feature.label}"');
+          debugPrint('🏠 RoomReconstruction: Found parent wall ${parentWall.id} for ${feature.type} "${feature.label}"');
         } catch (e) {
-          print('🏠 RoomReconstruction: Parent wall ${feature.parentIdentifier} not found for ${feature.type} "${feature.label}", using fallback');
+          debugPrint('🏠 RoomReconstruction: Parent wall ${feature.parentIdentifier} not found for ${feature.type} "${feature.label}", using fallback');
           parentWall = null;
         }
       }
@@ -324,8 +325,8 @@ class RoomReconstructionService {
         // ✅ KEEP the door's original precise position from JSON
         // DO NOT overwrite with parent wall's center position
         finalPosition = feature.position;
-        print('🏠 RoomReconstruction: ${feature.type} "${feature.label}" positioned on parent wall (${parentWall.id})');
-        print('🏠 RoomReconstruction: ✅ Preserved original door position: (${finalPosition.x.toStringAsFixed(3)}, ${finalPosition.z.toStringAsFixed(3)})');
+        debugPrint('🏠 RoomReconstruction: ${feature.type} "${feature.label}" positioned on parent wall (${parentWall.id})');
+        debugPrint('🏠 RoomReconstruction: ✅ Preserved original door position: (${finalPosition.x.toStringAsFixed(3)}, ${finalPosition.z.toStringAsFixed(3)})');
       } else {
         // Fallback to spatial projection
         double minDistance = double.infinity;
@@ -347,14 +348,14 @@ class RoomReconstructionService {
         
         if (nearestPosition != null && minDistance < 5.0) {
           finalPosition = nearestPosition;
-          print('🏠 RoomReconstruction: ${feature.type} "${feature.label}" projected to wall (distance: ${minDistance.toStringAsFixed(2)}m)');
+          debugPrint('🏠 RoomReconstruction: ${feature.type} "${feature.label}" projected to wall (distance: ${minDistance.toStringAsFixed(2)}m)');
         } else {
           finalPosition = feature.position;
-          print('🏠 RoomReconstruction: ${feature.type} "${feature.label}" kept at original position (distance: ${minDistance.toStringAsFixed(2)}m)');
+          debugPrint('🏠 RoomReconstruction: ${feature.type} "${feature.label}" kept at original position (distance: ${minDistance.toStringAsFixed(2)}m)');
         }
       }
       
-      print('🏠 RoomReconstruction: ${feature.type} "${feature.label}" final position: (${finalPosition.x.toStringAsFixed(2)}, ${finalPosition.z.toStringAsFixed(2)})');
+      debugPrint('🏠 RoomReconstruction: ${feature.type} "${feature.label}" final position: (${finalPosition.x.toStringAsFixed(2)}, ${finalPosition.z.toStringAsFixed(2)})');
       
       // Return feature positioned on the wall
       return feature.copyWith(

@@ -55,7 +55,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
         _errorMessage = 'USDZ file not available for this scan';
         _isLoading = false;
       });
-      print('🎨 Paint 3D Viewer: ⚠️ No USDZ file - RoomPlan did not generate 3D model');
+      debugPrint('🎨 Paint 3D Viewer: ⚠️ No USDZ file - RoomPlan did not generate 3D model');
       return;
     }
 
@@ -68,7 +68,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
       return;
     }
 
-    print('🎨 Paint 3D: File OK');
+    debugPrint('🎨 Paint 3D: File OK');
     setState(() {
       _isLoading = false;
       _errorMessage = null;
@@ -121,7 +121,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
   }
 
   Widget _build3DView() {
-    print('🎨 Paint 3D: Loading USDZ paint viewer');
+    debugPrint('🎨 Paint 3D: Loading USDZ paint viewer');
     
     return Container(
       color: Colors.grey.shade100,
@@ -241,7 +241,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
           borderRadius: BorderRadius.circular(8),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -271,7 +271,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -418,7 +418,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 2,
                     offset: const Offset(0, 1),
                   ),
@@ -709,42 +709,42 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
 
   Future<void> _applyTexture(String textureName) async {
     final isNone = textureName == 'none';
-    print('🎨 Paint 3D: _applyTexture called with textureName: $textureName, isNone: $isNone');
-    print('🎨 Paint 3D: Current target: $_currentTarget');
+    debugPrint('🎨 Paint 3D: _applyTexture called with textureName: $textureName, isNone: $isNone');
+    debugPrint('🎨 Paint 3D: Current target: $_currentTarget');
 
     if (_currentTarget == material_picker.MaterialTarget.walls) {
       if (isNone) {
-        print('🎨 Paint 3D: Resetting wall materials');
+        debugPrint('🎨 Paint 3D: Resetting wall materials');
         await MaterialCustomizationService.resetWallMaterials();
         } else {
-          print('🎨 Paint 3D: Applying wall texture: $textureName');
+          debugPrint('🎨 Paint 3D: Applying wall texture: $textureName');
           await MaterialCustomizationService.applyWallTexture(textureName);
           
           // Debug texture loading to see what's happening on iOS side
-          print('🔍 Paint 3D: Running debug texture loading for: $textureName');
+          debugPrint('🔍 Paint 3D: Running debug texture loading for: $textureName');
           final debugInfo = await MaterialCustomizationService.debugTextureLoading(textureName);
-          print('🔍 Paint 3D: iOS Debug Info: $debugInfo');
+          debugPrint('🔍 Paint 3D: iOS Debug Info: $debugInfo');
         }
         setState(() {
           _selectedWallTexture = textureName;
         });
     } else {
       if (isNone) {
-        print('🎨 Paint 3D: Resetting floor materials');
+        debugPrint('🎨 Paint 3D: Resetting floor materials');
         await MaterialCustomizationService.resetFloorMaterials();
         } else {
-          print('🎨 Paint 3D: Applying floor texture: $textureName');
+          debugPrint('🎨 Paint 3D: Applying floor texture: $textureName');
           await MaterialCustomizationService.applyFloorTexture(textureName);
           
           // Debug texture loading to see what's happening on iOS side
-          print('🔍 Paint 3D: Running debug texture loading for: $textureName');
+          debugPrint('🔍 Paint 3D: Running debug texture loading for: $textureName');
           final debugInfo = await MaterialCustomizationService.debugTextureLoading(textureName);
-          print('🔍 Paint 3D: iOS Debug Info: $debugInfo');
+          debugPrint('🔍 Paint 3D: iOS Debug Info: $debugInfo');
           
           // Test with bright color to verify visibility
-          print('🧪 Paint 3D: Testing texture visibility with bright red...');
+          debugPrint('🧪 Paint 3D: Testing texture visibility with bright red...');
           final testResult = await MaterialCustomizationService.testTextureVisibility('bright_red');
-          print('🧪 Paint 3D: Bright red test result: $testResult');
+          debugPrint('🧪 Paint 3D: Bright red test result: $testResult');
         }
         setState(() {
           _selectedFloorTexture = textureName;

@@ -2,13 +2,16 @@
 
 import 'dart:io';
 
+// For standalone Dart scripts, use print instead of debugPrint
+void debugPrint(String message) => print(message);
+
 /// Script to easily enable/disable RoomPlan integration
 /// Usage: dart scripts/toggle_roomplan.dart [enable|disable]
 
 void main(List<String> args) {
   if (args.isEmpty) {
-    print('Usage: dart scripts/toggle_roomplan.dart [enable|disable]');
-    print('Current status: ${getCurrentStatus()}');
+    debugPrint('Usage: dart scripts/toggle_roomplan.dart [enable|disable]');
+    debugPrint('Current status: ${getCurrentStatus()}');
     exit(1);
   }
 
@@ -22,16 +25,16 @@ void main(List<String> args) {
       disableRoomPlan();
       break;
     case 'status':
-      print('RoomPlan integration: ${getCurrentStatus()}');
+      debugPrint('RoomPlan integration: ${getCurrentStatus()}');
       break;
     default:
-      print('Invalid command. Use: enable, disable, or status');
+      debugPrint('Invalid command. Use: enable, disable, or status');
       exit(1);
   }
 }
 
 void enableRoomPlan() {
-  print('🚀 Enabling RoomPlan integration...');
+  debugPrint('🚀 Enabling RoomPlan integration...');
   
   try {
     // 1. Enable feature flag
@@ -43,22 +46,22 @@ void enableRoomPlan() {
     // 3. Update iOS deployment target
     _updateiOSTarget('16.0');
     
-    print('✅ RoomPlan integration enabled!');
-    print('');
-    print('Next steps:');
-    print('1. Uncomment FlutterRoomplan code in lib/services/roomplan_service.dart');
-    print('2. Run: flutter clean && flutter pub get');
-    print('3. Run: flutter build ios --no-codesign');
-    print('4. Test on iOS 16.0+ device with LiDAR');
+    debugPrint('✅ RoomPlan integration enabled!');
+    debugPrint('');
+    debugPrint('Next steps:');
+    debugPrint('1. Uncomment FlutterRoomplan code in lib/services/roomplan_service.dart');
+    debugPrint('2. Run: flutter clean && flutter pub get');
+    debugPrint('3. Run: flutter build ios --no-codesign');
+    debugPrint('4. Test on iOS 16.0+ device with LiDAR');
     
   } catch (e) {
-    print('❌ Failed to enable RoomPlan: $e');
+    debugPrint('❌ Failed to enable RoomPlan: $e');
     exit(1);
   }
 }
 
 void disableRoomPlan() {
-  print('⏸️ Disabling RoomPlan integration...');
+  debugPrint('⏸️ Disabling RoomPlan integration...');
   
   try {
     // 1. Disable feature flag
@@ -70,12 +73,12 @@ void disableRoomPlan() {
     // 3. Revert iOS deployment target
     _updateiOSTarget('13.0');
     
-    print('✅ RoomPlan integration disabled!');
-    print('');
-    print('App will work on iOS 13.0+ with existing AR functionality.');
+    debugPrint('✅ RoomPlan integration disabled!');
+    debugPrint('');
+    debugPrint('App will work on iOS 13.0+ with existing AR functionality.');
     
   } catch (e) {
-    print('❌ Failed to disable RoomPlan: $e');
+    debugPrint('❌ Failed to disable RoomPlan: $e');
     exit(1);
   }
 }
@@ -112,7 +115,7 @@ void _updateFeatureFlag(bool enable) {
   }
   
   file.writeAsStringSync(content);
-  print('  ✓ Updated feature flag');
+  debugPrint('  ✓ Updated feature flag');
 }
 
 void _updatePubspec(bool enable) {
@@ -132,7 +135,7 @@ void _updatePubspec(bool enable) {
   }
   
   file.writeAsStringSync(content);
-  print('  ✓ Updated pubspec.yaml');
+  debugPrint('  ✓ Updated pubspec.yaml');
 }
 
 void _updateiOSTarget(String version) {
@@ -158,5 +161,5 @@ void _updateiOSTarget(String version) {
   
   plist.writeAsStringSync(plistContent);
   
-  print('  ✓ Updated iOS deployment target to $version');
+  debugPrint('  ✓ Updated iOS deployment target to $version');
 }

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:vector_math/vector_math_64.dart';
 import '../models/measurement_point.dart';
 import '../models/room.dart';
@@ -14,8 +15,8 @@ class FloorPlanCleanerService {
 
   /// Clean a floor plan by removing fake windows and optimizing room structure
   static FloorPlan cleanFloorPlan(FloorPlan floorPlan) {
-    print('🧹 FloorPlanCleaner: Starting floor plan cleanup');
-    print('🧹 FloorPlanCleaner: Original - ${floorPlan.rooms.length} rooms');
+    debugPrint('🧹 FloorPlanCleaner: Starting floor plan cleanup');
+    debugPrint('🧹 FloorPlanCleaner: Original - ${floorPlan.rooms.length} rooms');
 
     final cleanedRooms = floorPlan.rooms.map((room) => _cleanRoom(room)).toList();
 
@@ -25,8 +26,8 @@ class FloorPlanCleanerService {
     final originalDoors = floorPlan.rooms.fold(0, (sum, room) => sum + room.doors.length);
     final cleanedDoors = cleanedRooms.fold(0, (sum, room) => sum + room.doors.length);
 
-    print('🧹 FloorPlanCleaner: Windows: $originalWindows → $cleanedWindows (removed ${originalWindows - cleanedWindows})');
-    print('🧹 FloorPlanCleaner: Doors: $originalDoors → $cleanedDoors (removed ${originalDoors - cleanedDoors})');
+    debugPrint('🧹 FloorPlanCleaner: Windows: $originalWindows → $cleanedWindows (removed ${originalWindows - cleanedWindows})');
+    debugPrint('🧹 FloorPlanCleaner: Doors: $originalDoors → $cleanedDoors (removed ${originalDoors - cleanedDoors})');
 
     return FloorPlan(
       id: floorPlan.id,
@@ -49,8 +50,8 @@ class FloorPlanCleanerService {
 
   /// Clean a single room by removing fake windows/doors
   static Room _cleanRoom(Room room) {
-    print('🧹 FloorPlanCleaner: Cleaning room "${room.name}"');
-    print('🧹 FloorPlanCleaner:   Original - ${room.walls.length} walls, ${room.doors.length} doors, ${room.windows.length} windows');
+    debugPrint('🧹 FloorPlanCleaner: Cleaning room "${room.name}"');
+    debugPrint('🧹 FloorPlanCleaner:   Original - ${room.walls.length} walls, ${room.doors.length} doors, ${room.windows.length} windows');
 
     // Filter windows - remove those that are actually wall segments
     final realWindows = _filterFakeWindows(room.windows, room.walls);
@@ -58,7 +59,7 @@ class FloorPlanCleanerService {
     // Filter doors - remove duplicates and those too close to walls
     final realDoors = _filterFakeDoors(room.doors, room.walls);
 
-    print('🧹 FloorPlanCleaner:   Cleaned - ${room.walls.length} walls, ${realDoors.length} doors, ${realWindows.length} windows');
+    debugPrint('🧹 FloorPlanCleaner:   Cleaned - ${room.walls.length} walls, ${realDoors.length} doors, ${realWindows.length} windows');
 
     return Room(
       id: room.id,
@@ -86,19 +87,19 @@ class FloorPlanCleanerService {
     for (final window in windows) {
       // Check 1: Is this window too close to a wall corner?
       if (_isTooCloseToWallCorner(window, walls)) {
-        print('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - too close to wall corner');
+        debugPrint('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - too close to wall corner');
         continue;
       }
 
       // Check 2: Is this window at almost the same position as a wall?
       if (_isDuplicateOfWall(window, walls)) {
-        print('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - duplicate of wall position');
+        debugPrint('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - duplicate of wall position');
         continue;
       }
 
       // Check 3: Is this window in a position that makes sense?
       if (!_isReasonableWindowPosition(window, walls)) {
-        print('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - unreasonable position');
+        debugPrint('🧹 FloorPlanCleaner:     Removing fake window "${window.label}" - unreasonable position');
         continue;
       }
 
@@ -122,13 +123,13 @@ class FloorPlanCleanerService {
     for (final door in doors) {
       // Check for duplicates
       if (_isDuplicatePosition(door.position, seenPositions)) {
-        print('🧹 FloorPlanCleaner:     Removing duplicate door "${door.label}"');
+        debugPrint('🧹 FloorPlanCleaner:     Removing duplicate door "${door.label}"');
         continue;
       }
 
       // Check if door is in a reasonable position
       if (!_isReasonableDoorPosition(door, walls)) {
-        print('🧹 FloorPlanCleaner:     Removing fake door "${door.label}" - unreasonable position');
+        debugPrint('🧹 FloorPlanCleaner:     Removing fake door "${door.label}" - unreasonable position');
         continue;
       }
 
@@ -244,7 +245,7 @@ class FloorPlanCleanerService {
       if (!_isOnStraightLine(prev, current, next)) {
         optimized.add(walls[i]);
       } else {
-        print('🧹 FloorPlanCleaner:     Removing redundant wall point at (${current.x.toStringAsFixed(2)}, ${current.z.toStringAsFixed(2)})');
+        debugPrint('🧹 FloorPlanCleaner:     Removing redundant wall point at (${current.x.toStringAsFixed(2)}, ${current.z.toStringAsFixed(2)})');
       }
     }
 

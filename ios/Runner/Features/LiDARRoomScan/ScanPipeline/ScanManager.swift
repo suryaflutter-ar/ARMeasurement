@@ -64,12 +64,14 @@ final class ScanManager: NSObject, ARSessionDelegate {
         print("🚀 ScanManager: Hybrid scan started at \(paths.root.path)")
     }
 
-    /// Stops capture, pauses ARSession and writes manifest.json.
+    /// Stops capture, keeps ARSession running (camera visible) and writes manifest.json.
     func stop() {
         guard isRunning else { return }
         isRunning = false
-        session.pause()
+        // Don't pause session - keep camera running
+        // session.pause()  // Commented out to keep camera visible
         arView?.debugOptions.remove(.showSceneUnderstanding)
+        print("⏸️ ScanManager: Hybrid scan stopped - camera still running")
         if let root = scanPaths?.root, let manifest = manifestBuilder {
             do {
                 try manifest.writeManifest(to: root)

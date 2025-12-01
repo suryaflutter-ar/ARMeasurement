@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:vector_math/vector_math_64.dart';
 import '../models/measurement_point.dart';
 import '../models/room.dart';
@@ -13,7 +14,7 @@ class RoomDetectionService {
   static List<Room> detectRooms(List<MeasurementPoint> measurementPoints) {
     if (measurementPoints.isEmpty) return [];
 
-    print('🏠 Starting multi-room detection with ${measurementPoints.length} points');
+    debugPrint('🏠 Starting multi-room detection with ${measurementPoints.length} points');
     
     // Group points by type
     final walls = measurementPoints.where((p) => p.type == MeasurementType.wall).toList();
@@ -21,21 +22,21 @@ class RoomDetectionService {
     final windows = measurementPoints.where((p) => p.type == MeasurementType.window).toList();
     final corners = measurementPoints.where((p) => p.type == MeasurementType.corner).toList();
 
-    print('   Walls: ${walls.length}, Doors: ${doors.length}, Windows: ${windows.length}, Corners: ${corners.length}');
+    debugPrint('   Walls: ${walls.length}, Doors: ${doors.length}, Windows: ${windows.length}, Corners: ${corners.length}');
     
     // Log door and window details for debugging
     for (int i = 0; i < doors.length; i++) {
       final door = doors[i];
-      print('   Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
+      debugPrint('   Door $i: ${door.label} at (${door.position.x.toStringAsFixed(2)}, ${door.position.y.toStringAsFixed(2)}, ${door.position.z.toStringAsFixed(2)})');
     }
     for (int i = 0; i < windows.length; i++) {
       final window = windows[i];
-      print('   Window $i: ${window.label} at (${window.position.x.toStringAsFixed(2)}, ${window.position.y.toStringAsFixed(2)}, ${window.position.z.toStringAsFixed(2)})');
+      debugPrint('   Window $i: ${window.label} at (${window.position.x.toStringAsFixed(2)}, ${window.position.y.toStringAsFixed(2)}, ${window.position.z.toStringAsFixed(2)})');
     }
 
     // Detect room boundaries using wall clustering
     final roomBoundaries = _detectRoomBoundaries(walls, doors);
-    print('   Detected ${roomBoundaries.length} potential room boundaries');
+    debugPrint('   Detected ${roomBoundaries.length} potential room boundaries');
 
     // Create rooms from boundaries
     final rooms = <Room>[];
@@ -44,18 +45,18 @@ class RoomDetectionService {
       final room = _createRoomFromBoundary(boundary, doors, windows, corners, i);
       if (room != null) {
         rooms.add(room);
-        print('   Created room ${i + 1}: ${room.name} (${room.area.toStringAsFixed(1)}m²)');
+        debugPrint('   Created room ${i + 1}: ${room.name} (${room.area.toStringAsFixed(1)}m²)');
       }
     }
 
     // If no rooms detected, create a single room with all points
     if (rooms.isEmpty) {
-      print('   No rooms detected, creating single room with all points');
+      debugPrint('   No rooms detected, creating single room with all points');
       final singleRoom = _createSingleRoom(measurementPoints);
       rooms.add(singleRoom);
     }
 
-    print('✅ Multi-room detection complete: ${rooms.length} rooms');
+    debugPrint('✅ Multi-room detection complete: ${rooms.length} rooms');
     return rooms;
   }
 
@@ -66,7 +67,7 @@ class RoomDetectionService {
   ) {
     if (walls.length < _minWallsPerRoom) return [];
 
-    print('🏠 RoomDetection: Processing ${walls.length} walls for room boundaries');
+    debugPrint('🏠 RoomDetection: Processing ${walls.length} walls for room boundaries');
     
     // PRIORITY: Check for floor polygon corners first
     final floorCorners = walls.where((wall) => 
@@ -74,14 +75,14 @@ class RoomDetectionService {
     ).toList();
     
     if (floorCorners.length >= 3) {
-      print('🏠 RoomDetection: Found ${floorCorners.length} floor polygon corners - using for room boundary');
+      debugPrint('🏠 RoomDetection: Found ${floorCorners.length} floor polygon corners - using for room boundary');
       
       // Calculate room area using floor corners
       final roomArea = _calculateRoomArea(floorCorners);
-      print('🏠 RoomDetection: Floor polygon area: ${roomArea.toStringAsFixed(2)}m²');
+      debugPrint('🏠 RoomDetection: Floor polygon area: ${roomArea.toStringAsFixed(2)}m²');
       
       if (roomArea >= _minRoomArea) {
-        print('🏠 RoomDetection: Valid room boundary from floor polygon with ${floorCorners.length} corners');
+        debugPrint('🏠 RoomDetection: Valid room boundary from floor polygon with ${floorCorners.length} corners');
         return [floorCorners];
       }
     }
@@ -89,17 +90,17 @@ class RoomDetectionService {
     // FALLBACK: For RoomPlan data, try to create a single room from all walls
     // RoomPlan typically scans one room at a time
     if (walls.length >= 4) {
-      print('🏠 RoomDetection: Creating single room from ${walls.length} RoomPlan walls');
+      debugPrint('🏠 RoomDetection: Creating single room from ${walls.length} RoomPlan walls');
       
       // Sort walls by position to create a logical boundary
       final sortedWalls = _sortWallsForRoomBoundary(walls);
       
       // Calculate room area
       final roomArea = _calculateRoomArea(sortedWalls);
-      print('🏠 RoomDetection: Calculated room area: ${roomArea.toStringAsFixed(2)}m²');
+      debugPrint('🏠 RoomDetection: Calculated room area: ${roomArea.toStringAsFixed(2)}m²');
       
       if (roomArea >= _minRoomArea) {
-        print('🏠 RoomDetection: Valid room boundary created with ${sortedWalls.length} walls');
+        debugPrint('🏠 RoomDetection: Valid room boundary created with ${sortedWalls.length} walls');
         return [sortedWalls];
       }
     }
@@ -133,7 +134,7 @@ class RoomDetectionService {
   static List<MeasurementPoint> _sortWallsForRoomBoundary(List<MeasurementPoint> walls) {
     if (walls.length < 3) return walls;
     
-    print('🏠 RoomDetection: Sorting ${walls.length} walls for room boundary');
+    debugPrint('🏠 RoomDetection: Sorting ${walls.length} walls for room boundary');
     
     // PRIORITY: Check if we have floor polygon corners (most accurate room boundary)
     final floorCorners = walls.where((wall) => 
@@ -141,13 +142,13 @@ class RoomDetectionService {
     ).toList();
     
     if (floorCorners.isNotEmpty) {
-      print('🏠 RoomDetection: Using ${floorCorners.length} floor polygon corners for room boundary');
+      debugPrint('🏠 RoomDetection: Using ${floorCorners.length} floor polygon corners for room boundary');
       // Floor corners are already in the correct order from Apple RoomPlan
       return floorCorners;
     }
     
     // FALLBACK: Use angle-based sorting for regular wall points
-    print('🏠 RoomDetection: No floor corners found, using angle-based sorting');
+    debugPrint('🏠 RoomDetection: No floor corners found, using angle-based sorting');
     
     // Convert to 2D points for sorting
     final points2D = walls.map((wall) => Vector2(wall.position.x, wall.position.z)).toList();
@@ -162,7 +163,7 @@ class RoomDetectionService {
     centerZ /= points2D.length;
     
     final center = Vector2(centerX, centerZ);
-    print('🏠 RoomDetection: Room center: (${center.x.toStringAsFixed(2)}, ${center.y.toStringAsFixed(2)})');
+    debugPrint('🏠 RoomDetection: Room center: (${center.x.toStringAsFixed(2)}, ${center.y.toStringAsFixed(2)})');
     
     // Sort walls by angle from center (clockwise)
     final wallsWithAngles = <MapEntry<MeasurementPoint, double>>[];
@@ -177,7 +178,7 @@ class RoomDetectionService {
     wallsWithAngles.sort((a, b) => a.value.compareTo(b.value));
     
     final sortedWalls = wallsWithAngles.map((entry) => entry.key).toList();
-    print('🏠 RoomDetection: Sorted walls by angle from center');
+    debugPrint('🏠 RoomDetection: Sorted walls by angle from center');
     
     // Ensure the room is closed by adding the first point at the end
     if (sortedWalls.isNotEmpty) {
@@ -195,7 +196,7 @@ class RoomDetectionService {
           label: 'Closing Wall',
         );
         sortedWalls.add(closingWall);
-        print('🏠 RoomDetection: Added closing wall to complete room boundary');
+        debugPrint('🏠 RoomDetection: Added closing wall to complete room boundary');
       }
     }
     
@@ -271,7 +272,7 @@ class RoomDetectionService {
     
     // If no doors/windows were assigned, assign all of them to this room (fallback)
     if (roomDoors.isEmpty && roomWindows.isEmpty && (allDoors.isNotEmpty || allWindows.isNotEmpty)) {
-      print('🏠 RoomDetection: No doors/windows assigned, using fallback - assigning all to room');
+      debugPrint('🏠 RoomDetection: No doors/windows assigned, using fallback - assigning all to room');
       final fallbackDoors = allDoors;
       final fallbackWindows = allWindows;
       
@@ -321,13 +322,13 @@ class RoomDetectionService {
       for (final wall in roomWalls) {
         if (opening.position.distanceTo(wall.position) <= assignmentThreshold) {
           roomOpenings.add(opening);
-          print('🏠 RoomDetection: Assigned ${opening.type} to room (distance: ${opening.position.distanceTo(wall.position).toStringAsFixed(2)}m)');
+          debugPrint('🏠 RoomDetection: Assigned ${opening.type} to room (distance: ${opening.position.distanceTo(wall.position).toStringAsFixed(2)}m)');
           break;
         }
       }
     }
 
-    print('🏠 RoomDetection: Assigned ${roomOpenings.length} openings to room (${roomOpenings.where((o) => o.type == MeasurementType.door).length} doors, ${roomOpenings.where((o) => o.type == MeasurementType.window).length} windows)');
+    debugPrint('🏠 RoomDetection: Assigned ${roomOpenings.length} openings to room (${roomOpenings.where((o) => o.type == MeasurementType.door).length} doors, ${roomOpenings.where((o) => o.type == MeasurementType.window).length} windows)');
     return roomOpenings;
   }
 
@@ -337,7 +338,7 @@ class RoomDetectionService {
     final doors = measurementPoints.where((p) => p.type == MeasurementType.door).toList();
     final windows = measurementPoints.where((p) => p.type == MeasurementType.window).toList();
 
-    print('🏠 RoomDetection: Creating single room with ${walls.length} walls, ${doors.length} doors, ${windows.length} windows');
+    debugPrint('🏠 RoomDetection: Creating single room with ${walls.length} walls, ${doors.length} doors, ${windows.length} windows');
 
     final area = _calculateRoomArea(walls);
     final perimeter = _calculateRoomPerimeter(walls);

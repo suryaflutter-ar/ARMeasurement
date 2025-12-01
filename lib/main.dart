@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:animated_splash_screen/animated_splash_screen.dart';
 import 'screens/home_screen.dart';
 import 'bloc/app_state_bloc.dart';
 import 'bloc/app_state_event.dart';
+import 'bloc/recent_floor_plans_bloc.dart';
+import 'bloc/recent_floor_plans_event.dart';
 import 'widgets/usdz_path_updater_widget.dart';
 import 'services/preferences_service.dart';
+import 'services/device_detection_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +23,15 @@ class ARMeasurementApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AppStateBloc()..add(LoadDeviceCapabilities()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => AppStateBloc()..add(LoadDeviceCapabilities()),
+        ),
+        BlocProvider(
+          create: (context) => RecentFloorPlansBloc()..add(const LoadRecentFloorPlans()),
+        ),
+      ],
       child: MaterialApp(
       title: 'AR House Measurement',
       debugShowCheckedModeBanner: false,
@@ -79,14 +88,8 @@ class ARMeasurementApp extends StatelessWidget {
         ),
       ),
       routes: {
-        '/': (context) => AnimatedSplashScreen(
-              splash: const SplashContent(),
-              nextScreen: const HomeScreen(),
-              splashTransition: SplashTransition.fadeTransition,
-              backgroundColor: const Color(0xFF6366F1),
-              duration: 3000,
-              splashIconSize: 200,
-            ),
+        '/': (context) => const SplashContent(),
+        '/home': (context) => const HomeScreen(),
         '/usdz-updater': (context) => const UsdzPathUpdaterWidget(),
       },
       ),
@@ -94,58 +97,87 @@ class ARMeasurementApp extends StatelessWidget {
   }
 }
 
-class SplashContent extends StatelessWidget {
+class SplashContent extends StatefulWidget {
   const SplashContent({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: double.infinity,
-      //padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 60),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-        
-          
-          // App Icon
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Center(
-              child: const Icon(
-              Icons.view_in_ar,
-              size: 40,
-              color: Color(0xFF6366F1),
-            ),
-            )
-          ),
+  State<SplashContent> createState() => _SplashContentState();
+}
 
-          const SizedBox(height: 10),
-          
-          // App Title and Subtitle
-          Text(
-                'AR House\nMeasurement',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  height: 1.2,
+class _SplashContentState extends State<SplashContent> {
+  bool _hasLiDAR = false;
+  bool _isChecking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkLiDARSupport();
+  }
+
+  Future<void> _checkLiDARSupport() async {
+    try {
+      final capabilities = await DeviceDetectionService.getDeviceCapabilities();
+      if (mounted) {
+        setState(() {
+          _hasLiDAR = capabilities.hasLiDAR;
+          _isChecking = false;
+        });
+        
+        // Only navigate to home screen if LiDAR is supported
+        if (_hasLiDAR) {
+          // Wait for splash duration then navigate
+          Future.delayed(const Duration(seconds: 3), () {
+            if (mounted) {
+              Navigator.of(context).pushReplacementNamed('/home');
+            }
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _hasLiDAR = false;
+          _isChecking = false;
+        });
+        // Don't navigate if there's an error checking capabilities
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF1A1A1A), // Matte black
+      body: Stack(
+        children: [
+          // Centered logo
+          Center(
+            child: Image.asset(
+              'assets/icons/logo.png',
+              width: 120,
+              height: 120,
+              fit: BoxFit.contain,
+            ),
+          ),
+          // Message at bottom if LiDAR is not supported
+          if (!_isChecking && !_hasLiDAR)
+            Positioned(
+              bottom: 40,
+              left: 0,
+              right: 0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: const Text(
+                  'LiDAR not supported on this device. Features will not work.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
+            ),
         ],
       ),
     );

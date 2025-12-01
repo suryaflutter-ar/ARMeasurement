@@ -166,7 +166,7 @@ class _UsdzPathUpdaterWidgetState extends State<UsdzPathUpdaterWidget> {
     setState(() {
       _logs.add(message);
     });
-    print(message);
+    debugPrint(message);
   }
 
   @override

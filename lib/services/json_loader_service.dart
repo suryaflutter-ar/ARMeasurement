@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/measurement_point.dart';
 import '../models/floor_plan.dart';
@@ -9,18 +10,18 @@ class JsonLoaderService {
   /// Load and process a JSON file from assets
   static Future<FloorPlan> loadFloorPlanFromJson(String assetPath) async {
     try {
-      print('🏠 JsonLoader: Loading JSON from assets: $assetPath');
+      debugPrint('🏠 JsonLoader: Loading JSON from assets: $assetPath');
       
       // Load JSON from assets
       final jsonString = await rootBundle.loadString(assetPath);
       final jsonData = json.decode(jsonString);
       
-      print('🏠 JsonLoader: JSON loaded successfully, size: ${jsonString.length} characters');
+      debugPrint('🏠 JsonLoader: JSON loaded successfully, size: ${jsonString.length} characters');
       
       // Parse using RoomPlan service - we need to access the private method
       // For now, let's create a public wrapper method
       final measurements = await _extractMeasurementsFromJson(jsonData);
-      print('🏠 JsonLoader: Extracted ${measurements.length} measurements');
+      debugPrint('🏠 JsonLoader: Extracted ${measurements.length} measurements');
       
       if (measurements.isEmpty) {
         throw Exception('No measurements found in JSON file');
@@ -29,11 +30,11 @@ class JsonLoaderService {
       // Generate floor plan from measurements
       final floorPlan = await _generateFloorPlanFromMeasurements(measurements, assetPath);
       
-      print('🏠 JsonLoader: Generated floor plan with ${floorPlan.rooms.length} rooms');
+      debugPrint('🏠 JsonLoader: Generated floor plan with ${floorPlan.rooms.length} rooms');
       return floorPlan;
       
     } catch (e) {
-      print('🏠 JsonLoader: Error loading JSON: $e');
+      debugPrint('🏠 JsonLoader: Error loading JSON: $e');
       rethrow;
     }
   }
