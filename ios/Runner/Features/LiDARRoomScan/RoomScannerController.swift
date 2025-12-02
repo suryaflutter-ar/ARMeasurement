@@ -25,6 +25,9 @@ class RoomScannerController: NSObject {
     private var meshAnchors: [UUID: ARMeshAnchor] = [:]
     private var meshEntities: [UUID: ModelEntity] = [:]
     private var anchorEntities: [UUID: AnchorEntity] = [:]
+    // Track mesh anchor age for blue/white visualization
+    private var meshAnchorFirstSeen: [UUID: Date] = [:]
+    private var meshAnchorUpdateCount: [UUID: Int] = [:]
 
     // Scan state
     private var isScanning = false
@@ -140,6 +143,8 @@ class RoomScannerController: NSObject {
         totalVertices = 0
         totalFaces = 0
         roomBounds = nil
+        meshAnchorFirstSeen.removeAll()
+        meshAnchorUpdateCount.removeAll()
         isScanning = true
         scanStartTime = Date()
 
@@ -180,6 +185,8 @@ class RoomScannerController: NSObject {
             // Clear visual entities but keep meshAnchors data for export
             self.meshEntities.removeAll()
             self.anchorEntities.removeAll()
+            self.meshAnchorFirstSeen.removeAll()
+            self.meshAnchorUpdateCount.removeAll()
             
             // Keep AR session running - don't pause it
             // This allows camera to continue showing
@@ -279,6 +286,8 @@ class RoomScannerController: NSObject {
         totalVertices = 0
         totalFaces = 0
         roomBounds = nil
+        meshAnchorFirstSeen.removeAll()
+        meshAnchorUpdateCount.removeAll()
 
         sendEvent(["type": "scanCleared"])
 
@@ -943,6 +952,14 @@ extension RoomScannerController: ARSessionDelegate {
     private func processMeshAnchor(_ meshAnchor: ARMeshAnchor, isNew: Bool) {
         // Store mesh anchor
         meshAnchors[meshAnchor.identifier] = meshAnchor
+        
+        // Track mesh anchor age for blue/white visualization
+        if isNew {
+            meshAnchorFirstSeen[meshAnchor.identifier] = Date()
+            meshAnchorUpdateCount[meshAnchor.identifier] = 1
+        } else {
+            meshAnchorUpdateCount[meshAnchor.identifier] = (meshAnchorUpdateCount[meshAnchor.identifier] ?? 0) + 1
+        }
 
         // Update statistics
         let geometry = meshAnchor.geometry
@@ -977,7 +994,9 @@ extension RoomScannerController: ARSessionDelegate {
                 }
                 
                 // Create new mesh entity with updated geometry
-                let entity = createMeshEntity(from: meshAnchor)
+                // Determine color based on mesh age: blue for new/uncertain, white for stable/detected
+                let isStable = determineMeshStability(meshAnchor: meshAnchor)
+                let entity = createMeshEntity(from: meshAnchor, isStable: isStable)
                 meshEntities[meshAnchor.identifier] = entity
 
                 // Create or reuse anchor
@@ -996,8 +1015,29 @@ extension RoomScannerController: ARSessionDelegate {
         }
     }
 
+    /// Determines if a mesh anchor is stable (well-detected) or uncertain (new/unseen)
+    private func determineMeshStability(meshAnchor: ARMeshAnchor) -> Bool {
+        let anchorId = meshAnchor.identifier
+        
+        // Check update count - stable meshes are updated multiple times
+        let updateCount = meshAnchorUpdateCount[anchorId] ?? 0
+        if updateCount >= 3 {
+            return true // Stable - well-detected
+        }
+        
+        // Check age - meshes older than 2 seconds are considered stable
+        if let firstSeen = meshAnchorFirstSeen[anchorId] {
+            let age = Date().timeIntervalSince(firstSeen)
+            if age >= 2.0 {
+                return true // Stable - been around for a while
+            }
+        }
+        
+        return false // Uncertain - new or recently added
+    }
+    
     @available(iOS 15.0, *)
-    private func createMeshEntity(from meshAnchor: ARMeshAnchor) -> ModelEntity {
+    private func createMeshEntity(from meshAnchor: ARMeshAnchor, isStable: Bool = false) -> ModelEntity {
         let meshGeometry = meshAnchor.geometry
         let vertices = meshGeometry.vertices
         let normals = meshGeometry.normals
@@ -1099,22 +1139,27 @@ extension RoomScannerController: ARSessionDelegate {
         // Textures will only be applied after scanning stops
         var material = SimpleMaterial()
         
-        // During scanning, show mesh with semi-transparent white material (no texture)
-        // This allows you to see the mesh geometry while scanning
-        if #available(iOS 15.0, *) {
-            if let texture = currentTexture {
-                // If texture exists (after scanning), use it
-                material.color = .init(tint: .white.withAlphaComponent(1.0), texture: .init(texture))
-            } else {
-                // During scanning: semi-transparent white, no texture
-                material.color = .init(tint: .white.withAlphaComponent(0.6), texture: nil)
-            }
+        // Polycam-style: White solid for detected surfaces, Blue solid for unseen/uncertain areas
+        // Note: This method is iOS 15.0+ only, so we can use color API directly
+        if let texture = currentTexture {
+            // If texture exists (after scanning), use it
+            material.color = .init(tint: .white.withAlphaComponent(1.0), texture: .init(texture))
+            material.metallic = 0.0
+            material.roughness = 0.3
         } else {
-            material.color = .init(tint: .white.withAlphaComponent(0.6), texture: nil)
+            // During scanning: color based on mesh stability
+            if isStable {
+                // White solid for scanned areas (reduced opacity)
+                material.color = .init(tint: .white.withAlphaComponent(0.7), texture: nil)
+                material.metallic = 0.0
+                material.roughness = 0.3  // Lower roughness for smoother white surfaces
+            } else {
+                // Blue solid for unseen/uncertain areas (reduced opacity)
+                material.color = .init(tint: UIColor(red: 0.2, green: 0.5, blue: 1.0, alpha: 0.6), texture: nil)
+                material.metallic = 0.0
+                material.roughness = 0.6  // Medium roughness
+            }
         }
-        
-        material.metallic = 0.0
-        material.roughness = 0.5
 
         // Create entity
         let entity = ModelEntity(mesh: meshResource, materials: [material])
@@ -1591,6 +1636,50 @@ extension RoomScannerController: ARSessionDelegate {
         }
         context.setFillColor(UIColor.white.cgColor)
         context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        guard let image = UIGraphicsGetImageFromCurrentImageContext(),
+              let cgImage = image.cgImage else {
+            UIGraphicsEndImageContext()
+            return nil
+        }
+        UIGraphicsEndImageContext()
+        
+        let options = TextureResource.CreateOptions(semantic: .color)
+        return try? TextureResource.generate(from: cgImage, options: options)
+    }
+    
+    /// Creates a checkered texture with white borders and 0.3 transparent white fill
+    @available(iOS 15.0, *)
+    private func createCheckeredTexture() -> TextureResource? {
+        let size = 256
+        let tileSize = 32  // Size of each checkered tile
+        
+        UIGraphicsBeginImageContextWithOptions(CGSize(width: size, height: size), false, 1.0)
+        guard let context = UIGraphicsGetCurrentContext() else {
+            UIGraphicsEndImageContext()
+            return nil
+        }
+        
+        // Fill with transparent white (0.3 alpha)
+        context.setFillColor(UIColor.white.withAlphaComponent(0.3).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        
+        // Draw white borders in a checkered pattern
+        context.setStrokeColor(UIColor.white.cgColor)
+        context.setLineWidth(2.0)
+        
+        // Draw grid lines to create checkered boxes
+        for x in stride(from: 0, through: size, by: tileSize) {
+            context.move(to: CGPoint(x: x, y: 0))
+            context.addLine(to: CGPoint(x: x, y: size))
+            context.strokePath()
+        }
+        
+        for y in stride(from: 0, through: size, by: tileSize) {
+            context.move(to: CGPoint(x: 0, y: y))
+            context.addLine(to: CGPoint(x: size, y: y))
+            context.strokePath()
+        }
+        
         guard let image = UIGraphicsGetImageFromCurrentImageContext(),
               let cgImage = image.cgImage else {
             UIGraphicsEndImageContext()

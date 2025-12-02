@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
@@ -129,9 +128,9 @@ class _ProcessScreenState extends State<ProcessScreen> {
         // Nested structure: Documents/scan_XXXXX/scan_XXXXX/photos (when zip is extracted)
         '$documentsPath/$scanFolderName/$scanFolderName/photos',
         // Alternative: Developer/Documents/scan_XXXXX/photos
-        documentsPath.replaceAll('/Documents/', '/Developer/Documents/') + '/$scanFolderName/photos',
+        '${documentsPath.replaceAll('/Documents/', '/Developer/Documents/')}/$scanFolderName/photos',
         // Nested in Developer: Developer/Documents/scan_XXXXX/scan_XXXXX/photos
-        documentsPath.replaceAll('/Documents/', '/Developer/Documents/') + '/$scanFolderName/$scanFolderName/photos',
+        '${documentsPath.replaceAll('/Documents/', '/Developer/Documents/')}/$scanFolderName/$scanFolderName/photos',
         // If export path was already the folder (without .zip)
         exportPath.endsWith('.zip') 
             ? '${exportPath.substring(0, exportPath.length - 4)}/photos'
