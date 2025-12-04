@@ -421,6 +421,8 @@ class _ProcessScreenState extends State<ProcessScreen> {
                     ),
                     const SizedBox(height: 12),
                     _buildImageGrid(isTablet),
+                    const SizedBox(height: 16),
+                    _buildCaptureGuidance(isTablet),
                   ],
                 ),
               ),
@@ -604,6 +606,80 @@ class _ProcessScreenState extends State<ProcessScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildCaptureGuidance(bool isTablet) {
+    final photoCount = _capturedImages.length;
+
+    String headline;
+    Color headlineColor;
+    String detail;
+
+    if (photoCount == 0) {
+      headline = 'No photos found for this scan';
+      headlineColor = Colors.red.shade600;
+      detail =
+          'Try re-running the LiDAR scan and wait a bit before finishing so the app can capture enough views of the room.';
+    } else if (photoCount < 80) {
+      headline = 'Coverage may be too low';
+      headlineColor = Colors.orange.shade700;
+      detail =
+          'For a typical room, aim for around 120–220 photos. Move slowly around the perimeter and look at each wall, floor, and ceiling.';
+    } else if (photoCount > 320) {
+      headline = 'You captured many photos (${photoCount.toString()})';
+      headlineColor = Colors.orange.shade700;
+      detail =
+          'Next time, move in a smooth loop around the room without pacing back and forth over the same path. Pause briefly at corners and avoid spinning in place.';
+    } else {
+      headline = 'Nice capture – good photo count ($photoCount)';
+      headlineColor = Colors.green.shade700;
+      detail =
+          'You are in the recommended range (≈120–220 photos). Keep walking slowly around the room, covering all walls and the floor/ceiling without stopping too long in one spot.';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isTablet ? 14 : 12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Colors.grey.shade300,
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            headline,
+            style: TextStyle(
+              fontSize: isTablet ? 14 : 13,
+              fontWeight: FontWeight.w600,
+              color: headlineColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            detail,
+            style: TextStyle(
+              fontSize: isTablet ? 12 : 11,
+              color: Colors.grey.shade700,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tip: avoid duplicate captures by walking in a single loop, keeping ~20–30 cm between positions and briefly pausing when turning corners.',
+            style: TextStyle(
+              fontSize: isTablet ? 11 : 10,
+              color: Colors.grey.shade600,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

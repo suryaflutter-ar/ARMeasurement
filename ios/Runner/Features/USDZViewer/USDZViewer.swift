@@ -57,12 +57,11 @@ class USDZViewer: NSObject, FlutterPlatformView, UIGestureRecognizerDelegate {
         // Configure SceneView - Clear background with auto lighting
         sceneView.backgroundColor = .clear
         sceneView.autoenablesDefaultLighting = true  // Use SceneKit's default lighting
-        sceneView.allowsCameraControl = false  // Disable default camera control
+        // Use SceneKit's built‑in camera controls for full viewer:
+        // pinch to zoom, one‑finger rotate, two‑finger pan.
+        sceneView.allowsCameraControl = true
         sceneView.showsStatistics = false
         sceneView.antialiasingMode = .multisampling4X
-        
-        // Add custom gesture recognizer for rotation only
-        setupRotationOnlyGesture()
         
         // Make the view transparent
         sceneView.isOpaque = false

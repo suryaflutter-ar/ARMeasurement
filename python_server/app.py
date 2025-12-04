@@ -169,7 +169,15 @@ def process_photos_to_floor_plan(photo_paths, session_id, metadata):
     7. Floor plan generation
     """
     
-    logger.info(f"Processing {len(photo_paths)} photos...")
+    photo_count = len(photo_paths)
+    logger.info(f"Processing {photo_count} photos...")
+
+    # Lightweight sanity checks on image count – this does NOT reject requests,
+    # but it helps you tune the capture heuristics on device.
+    if photo_count < 50:
+        logger.warning("Photo count is quite low for reliable reconstruction (< 50).")
+    elif photo_count > 400:
+        logger.warning("Photo count is very high (> 400). Capture may contain duplicates or long paths.")
     
     # Simulate processing time
     time.sleep(1)
@@ -189,7 +197,7 @@ def process_photos_to_floor_plan(photo_paths, session_id, metadata):
         'updatedAt': datetime.now().isoformat(),
         'source': 'photoProcessing',
         'metadata': {
-            'photo_count': len(photo_paths),
+            'photo_count': photo_count,
             'analysis': room_analysis
         }
     }

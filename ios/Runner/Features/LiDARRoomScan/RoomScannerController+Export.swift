@@ -144,15 +144,25 @@ extension RoomScannerController {
         var smoothedVertices = combinedVertices
         var smoothedNormals = combinedNormals
         
-        // Apply Laplacian smoothing to reduce jagged edges
-        smoothedVertices = smoothMesh(
+        // ═══════════════════════════════════════════════════════════════════════
+        // POLYCAM-LIKE MESH SMOOTHING: Taubin Smoothing Algorithm
+        // ═══════════════════════════════════════════════════════════════════════
+        // Taubin smoothing alternates between positive (smoothing) and negative 
+        // (inflation) lambda values to prevent mesh shrinkage that occurs with 
+        // simple Laplacian smoothing. This produces smoother results while 
+        // preserving the overall mesh volume and shape.
+        //
+        // Reference: "A Signal Processing Approach to Fair Surface Design" - Taubin 1995
+        smoothedVertices = taubinSmoothMesh(
             vertices: combinedVertices,
             faces: combinedFaces,
-            iterations: 2,
-            lambda: 0.5
+            iterations: 10,     // More iterations for smoother result
+            lambda: 0.5,        // Positive smoothing factor
+            mu: -0.53           // Negative inflation factor (prevents shrinkage)
         )
         
-        // Recalculate normals after smoothing
+        // Recalculate normals after smoothing so lighting and shading
+        // match the new, smoothed surface.
         smoothedNormals = recalculateNormals(
             vertices: smoothedVertices,
             faces: combinedFaces
@@ -170,9 +180,122 @@ extension RoomScannerController {
         )
     }
     
-    // MARK: - Mesh Smoothing
+    // MARK: - Mesh Smoothing (Polycam-like Quality)
     
-    /// Apply Laplacian smoothing to reduce jagged edges
+    /// Taubin smoothing algorithm - prevents mesh shrinkage (Polycam-like quality)
+    /// 
+    /// Unlike simple Laplacian smoothing which causes the mesh to shrink over iterations,
+    /// Taubin smoothing alternates between positive (smoothing) and negative (inflation)
+    /// factors to maintain the overall mesh volume while still smoothing surface noise.
+    ///
+    /// Reference: "A Signal Processing Approach to Fair Surface Design" - Gabriel Taubin, 1995
+    ///
+    /// - Parameters:
+    ///   - vertices: Array of vertex positions
+    ///   - faces: Array of face indices (triangles, 3 indices per face)
+    ///   - iterations: Number of smoothing iterations (each iteration = 1 smooth + 1 inflate)
+    ///   - lambda: Positive smoothing factor (typically 0.3-0.7)
+    ///   - mu: Negative inflation factor (typically -0.5 to -0.55, satisfies mu < -lambda)
+    /// - Returns: Smoothed vertex positions
+    private func taubinSmoothMesh(
+        vertices: [SIMD3<Float>],
+        faces: [UInt32],
+        iterations: Int = 10,
+        lambda: Float = 0.5,
+        mu: Float = -0.53
+    ) -> [SIMD3<Float>] {
+        guard !vertices.isEmpty && !faces.isEmpty else {
+            return vertices
+        }
+        
+        print("🔧 Taubin smoothing: \(vertices.count) vertices, \(iterations) iterations, λ=\(lambda), μ=\(mu)")
+        
+        var smoothed = vertices
+        
+        // Build vertex adjacency list (shared across all iterations)
+        var adjacency: [Int: Set<Int>] = [:]
+        adjacency.reserveCapacity(vertices.count)
+        
+        for i in stride(from: 0, to: faces.count, by: 3) {
+            guard i + 2 < faces.count else { continue }
+            let v0 = Int(faces[i])
+            let v1 = Int(faces[i + 1])
+            let v2 = Int(faces[i + 2])
+            
+            guard v0 < vertices.count && v1 < vertices.count && v2 < vertices.count else {
+                continue
+            }
+            
+            adjacency[v0, default: []].formUnion([v1, v2])
+            adjacency[v1, default: []].formUnion([v0, v2])
+            adjacency[v2, default: []].formUnion([v0, v1])
+        }
+        
+        // Taubin smoothing: alternate between λ (smooth) and μ (inflate)
+        for iter in 0..<iterations {
+            // Each "iteration" consists of two passes:
+            // Pass 1: Smooth with λ (positive) - shrinks the mesh slightly
+            // Pass 2: Inflate with μ (negative) - expands it back
+            
+            // Pass 1: Smooth (λ > 0)
+            smoothed = applyLaplacianStep(
+                vertices: smoothed,
+                adjacency: adjacency,
+                factor: lambda
+            )
+            
+            // Pass 2: Inflate (μ < 0) - counteracts shrinkage
+            smoothed = applyLaplacianStep(
+                vertices: smoothed,
+                adjacency: adjacency,
+                factor: mu
+            )
+            
+            if (iter + 1) % 5 == 0 {
+                print("   ✅ Taubin iteration \(iter + 1)/\(iterations) complete")
+            }
+        }
+        
+        print("✅ Taubin smoothing complete")
+        return smoothed
+    }
+    
+    /// Applies a single Laplacian smoothing step with the given factor
+    private func applyLaplacianStep(
+        vertices: [SIMD3<Float>],
+        adjacency: [Int: Set<Int>],
+        factor: Float
+    ) -> [SIMD3<Float>] {
+        var newVertices = vertices
+        
+        for i in 0..<vertices.count {
+            guard let neighbors = adjacency[i], !neighbors.isEmpty else {
+                continue
+            }
+            
+            // Calculate average of neighboring vertices (Laplacian)
+            var sum = SIMD3<Float>(0, 0, 0)
+            var count: Float = 0
+            
+            for neighborIndex in neighbors {
+                if neighborIndex < vertices.count {
+                    sum += vertices[neighborIndex]
+                    count += 1
+                }
+            }
+            
+            if count > 0 {
+                let average = sum / count
+                // Move vertex toward (λ > 0) or away from (μ < 0) the average
+                newVertices[i] = vertices[i] + factor * (average - vertices[i])
+            }
+        }
+        
+        return newVertices
+    }
+    
+    /// Legacy Laplacian smoothing (kept for compatibility)
+    /// Note: Use taubinSmoothMesh for better quality without shrinkage
     private func smoothMesh(
         vertices: [SIMD3<Float>],
         faces: [UInt32],
@@ -357,6 +480,9 @@ extension RoomScannerController {
     // MARK: - Texture Generation
 
     func generateRoomTexture(mesh: CombinedMesh) async throws -> TextureGenerationResult {
+        // SERVER-OPTIMIZED: 2048x2048 balances quality with fast server processing
+        // 4096 is 4x more pixels = 4x slower to process on server
+        // 2048 is sufficient for most room-scale scans and processes much faster
         let textureSize = 2048
         let (_, uvCoordinates) = try generateMDLMeshAndUVs(from: mesh, textureSize: textureSize)
         
@@ -661,7 +787,8 @@ extension RoomScannerController {
         if let texture = texture {
             let textureURL = folderURL.appendingPathComponent("\(fileName)_texture.jpg")
 
-            if let jpegData = texture.jpegData(compressionQuality: 0.9) {
+            // SERVER-OPTIMIZED: Good quality, faster upload
+            if let jpegData = texture.jpegData(compressionQuality: 0.88) {
                 try jpegData.write(to: textureURL)
                 mtlContent += "map_Kd \(fileName)_texture.jpg\n"
             }
@@ -681,7 +808,8 @@ extension RoomScannerController {
                 let context = CIContext()
                 if let cgImage = context.createCGImage(ciImage, from: ciImage.extent) {
                     let uiImage = UIImage(cgImage: cgImage, scale: 1.0, orientation: .right)
-                    if let data = uiImage.jpegData(compressionQuality: 0.9) {
+                    // SERVER-OPTIMIZED: Good quality, faster upload
+                    if let data = uiImage.jpegData(compressionQuality: 0.88) {
                         try? data.write(to: frameURL)
                         exportedCount += 1
                     }

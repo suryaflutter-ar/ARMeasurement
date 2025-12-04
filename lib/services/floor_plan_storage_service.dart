@@ -11,7 +11,6 @@ import 'room_reconstruction_service.dart';
 /// Service for storing and retrieving floor plans locally
 class FloorPlanStorageService {
   static const String _recentPlansKey = 'recent_floor_plans';
-  static const int _maxRecentPlans = 10;
 
   static Future<({String? jsonPath, String? usdzPath})> _persistPlanAssets({
     required String planId,
@@ -345,7 +344,7 @@ class FloorPlanStorageService {
       // Remove existing entry if present (to update it)
       recentPlans.removeWhere((plan) => plan.id == id);
       
-      // Add new entry at the beginning
+      // Add new entry at the beginning (newest first)
       recentPlans.insert(
         0,
         RecentFloorPlan(
@@ -357,11 +356,6 @@ class FloorPlanStorageService {
           source: source,
         ),
       );
-      
-      // Keep only the most recent plans
-      if (recentPlans.length > _maxRecentPlans) {
-        recentPlans = recentPlans.sublist(0, _maxRecentPlans);
-      }
       
       // Save updated list
       final updatedJson = jsonEncode(

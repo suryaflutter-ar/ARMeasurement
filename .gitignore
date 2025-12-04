@@ -12,6 +12,7 @@
 # IDE files
 .vscode/
 .idea/
+.cursor/
 *.iml
 
 # OS generated files

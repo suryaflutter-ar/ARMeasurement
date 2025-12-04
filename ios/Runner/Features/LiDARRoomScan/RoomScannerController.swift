@@ -28,6 +28,25 @@ class RoomScannerController: NSObject {
     // Track mesh anchor age for blue/white visualization
     private var meshAnchorFirstSeen: [UUID: Date] = [:]
     private var meshAnchorUpdateCount: [UUID: Int] = [:]
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // MESH PERSISTENCE: Backup mesh data to prevent export failure
+    // ═══════════════════════════════════════════════════════════════════════
+    // Problem: Plain surfaces (walls) or glass surfaces may cause ARKit to lose
+    // tracking and clear mesh data. This backup ensures we always have valid
+    // mesh data for export.
+    private var backupMeshAnchors: [UUID: ARMeshAnchor] = [:]
+    private var lastBackupTime: Date = Date()
+    private let backupInterval: TimeInterval = 2.0  // Backup every 2 seconds
+    private var backupVertexCount: Int = 0
+    private var backupFaceCount: Int = 0
+
+    // Floor outline (AR overlay) – derived from LiDAR mesh, Polycam‑style
+    private var floorYEstimate: Float?
+    private var floorOutlineAnchor: AnchorEntity?
+    private var floorOutlineEntity: ModelEntity?
+    private var lastFloorOutlineUpdateTime: TimeInterval = 0
+    private let floorOutlineUpdateInterval: TimeInterval = 0.5 // seconds
 
     // Scan state
     private var isScanning = false
@@ -168,6 +187,10 @@ class RoomScannerController: NSObject {
     }
 
     func stopRoomScan() {
+        // MESH PERSISTENCE: Force backup before stopping to preserve current mesh
+        // This ensures we have the most recent valid mesh data for export
+        forceMeshBackup()
+        
         isScanning = false
         pendingCoverageKey = nil
         captureCoverageKeys.removeAll()
@@ -288,6 +311,19 @@ class RoomScannerController: NSObject {
         roomBounds = nil
         meshAnchorFirstSeen.removeAll()
         meshAnchorUpdateCount.removeAll()
+        
+        // Clear backup mesh data
+        backupMeshAnchors.removeAll()
+        backupVertexCount = 0
+        backupFaceCount = 0
+
+        // Clear floor outline overlay
+        if let floorAnchor = floorOutlineAnchor {
+            arView?.scene.removeAnchor(floorAnchor)
+        }
+        floorOutlineAnchor = nil
+        floorOutlineEntity = nil
+        floorYEstimate = nil
 
         sendEvent(["type": "scanCleared"])
 
@@ -295,24 +331,55 @@ class RoomScannerController: NSObject {
     }
 
     func exportRoomMesh(format: String, includeTexture: Bool) async throws -> String {
-        guard !meshAnchors.isEmpty else {
+        // ═══════════════════════════════════════════════════════════════════════
+        // MESH PERSISTENCE: Use backup mesh if current mesh is empty or degraded
+        // ═══════════════════════════════════════════════════════════════════════
+        // This handles cases where plain surfaces (walls) or glass surfaces
+        // cause ARKit to lose tracking and clear mesh data.
+        
+        var anchorsToExport = meshAnchors
+        var usingBackup = false
+        
+        // Check if current mesh is empty or significantly degraded
+        if meshAnchors.isEmpty {
+            print("⚠️ Current mesh is EMPTY - checking backup...")
+            if !backupMeshAnchors.isEmpty {
+                print("✅ Using BACKUP mesh data (\(backupMeshAnchors.count) anchors, \(backupVertexCount) vertices)")
+                anchorsToExport = backupMeshAnchors
+                usingBackup = true
+            } else {
+                throw NSError(domain: "RoomScanner", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "No mesh data available. Try scanning more surfaces with texture (avoid plain walls and glass)."
+                ])
+            }
+        } else {
+            // Check if current mesh has significantly fewer data than backup
+            let currentVertexCount = calculateTotalVertices(from: meshAnchors)
+            if backupVertexCount > currentVertexCount * 2 && backupVertexCount > 1000 {
+                print("⚠️ Current mesh degraded (\(currentVertexCount) vertices) - using backup (\(backupVertexCount) vertices)")
+                anchorsToExport = backupMeshAnchors
+                usingBackup = true
+            }
+        }
+        
+        guard !anchorsToExport.isEmpty else {
             throw NSError(domain: "RoomScanner", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "No mesh data available"
+                NSLocalizedDescriptionKey: "No mesh data available. Please scan some surfaces first."
             ])
         }
 
         print("📤 Starting export: format=\(format), includeTexture=\(includeTexture)")
-        print("📊 Mesh data: \(meshAnchors.count) anchors, \(totalVertices) vertices, \(totalFaces) faces")
+        print("📊 Mesh data: \(anchorsToExport.count) anchors\(usingBackup ? " (from backup)" : "")")
         print("📸 Preview frames: \(textureFrames.count), high‑res photos: \(photoMetadata.count)")
 
-        sendEvent(["type": "exportStarted", "format": format])
+        sendEvent(["type": "exportStarted", "format": format, "usingBackup": usingBackup])
 
         // Combine all mesh anchors into single mesh
-        print("🔄 Combining \(meshAnchors.count) mesh anchors...")
+        print("🔄 Combining \(anchorsToExport.count) mesh anchors...")
         sendEvent(["type": "exportProgress", "stage": "Combining meshes", "progress": 0.1])
         
         // Run on background thread to avoid blocking UI
-        let anchorsArray = Array(meshAnchors.values)
+        let anchorsArray = Array(anchorsToExport.values)
         let combinedMesh = try await Task.detached(priority: .userInitiated) { [weak self] in
             guard let self = self else {
                 throw NSError(domain: "RoomScanner", code: 3, userInfo: [
@@ -536,7 +603,8 @@ class RoomScannerController: NSObject {
         }
 
         let uiImage = UIImage(cgImage: cgImage, scale: 1.0, orientation: .right)
-        guard let jpegData = uiImage.jpegData(compressionQuality: 0.9) else {
+        // SERVER-OPTIMIZED: Good quality, faster upload/processing
+        guard let jpegData = uiImage.jpegData(compressionQuality: 0.88) else {
             print("⚠️ Failed to create JPEG data from ARFrame image")
             return
         }
@@ -823,6 +891,187 @@ class RoomScannerController: NSObject {
         }
     }
 
+    // MARK: - Floor plane & outline (AR overlay)
+
+    private func handlePlaneAnchor(_ plane: ARPlaneAnchor) {
+        // Prefer classified floor plane when available (iOS 16.0+)
+        if #available(iOS 16.0, *) {
+            // Use switch to avoid == operator requirement
+            switch plane.classification {
+            case .floor:
+                floorYEstimate = plane.transform.columns.3.y
+                return
+            default:
+                break
+            }
+        }
+
+        // Fallback: track the lowest horizontal plane as floor
+        let y = plane.transform.columns.3.y
+        if let current = floorYEstimate {
+            if y < current {
+                floorYEstimate = y
+            }
+        } else {
+            floorYEstimate = y
+        }
+    }
+
+    /// Periodically recompute a simple floor footprint from LiDAR mesh and
+    /// render it as a translucent polygon in AR, Polycam‑style.
+    private func updateFloorOutlineIfNeeded() {
+        guard let floorY = floorYEstimate else { return }
+        guard let arView = arView else { return }
+
+        let now = CACurrentMediaTime()
+        guard now - lastFloorOutlineUpdateTime >= floorOutlineUpdateInterval else { return }
+        lastFloorOutlineUpdateTime = now
+
+        // Collect candidate floor points from all mesh anchors
+        var floorPointsWorld: [SIMD3<Float>] = []
+        floorPointsWorld.reserveCapacity(256)
+
+        let tolerance: Float = 0.05 // ±5 cm around estimated floor
+
+        for anchor in meshAnchors.values {
+            let geometry = anchor.geometry
+            let vertices = geometry.vertices
+
+            let buffer = vertices.buffer
+            let bufferLength = buffer.length
+            let baseOffset = vertices.offset
+            let stride = vertices.stride
+
+            // Sample vertices to limit cost
+            let vertexCount = Int(vertices.count)
+            let sampleStep = max(1, vertexCount / min(400, vertexCount))
+
+            for i in Swift.stride(from: 0, to: vertexCount, by: sampleStep) {
+                let byteOffset = baseOffset + i * stride
+                guard byteOffset + MemoryLayout<SIMD3<Float>>.size <= bufferLength else { continue }
+
+                let ptr = buffer.contents()
+                    .advanced(by: byteOffset)
+                    .assumingMemoryBound(to: SIMD3<Float>.self)
+                let local = ptr.pointee
+                let world4 = anchor.transform * SIMD4<Float>(local.x, local.y, local.z, 1.0)
+                let world = SIMD3<Float>(world4.x, world4.y, world4.z)
+
+                if abs(world.y - floorY) < tolerance {
+                    floorPointsWorld.append(world)
+                }
+            }
+        }
+
+        guard floorPointsWorld.count >= 8 else { return }
+
+        // Project to XZ for footprint and compute convex hull
+        let hull2D = convexHullXZ(points: floorPointsWorld.map { SIMD2<Float>($0.x, $0.z) })
+        guard hull2D.count >= 3 else { return }
+
+        // Rebuild full 3D hull points at floorY
+        let hull3D: [SIMD3<Float>] = hull2D.map { p in
+            SIMD3<Float>(p.x, floorY, p.y)
+        }
+
+        updateFloorOutlineEntity(with: hull3D, in: arView)
+    }
+
+    /// Convex hull in XZ plane using Andrew's monotone chain.
+    private func convexHullXZ(points: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        guard points.count > 2 else { return points }
+
+        let sorted = points.sorted { (a, b) in
+            if a.x == b.x { return a.y < b.y }
+            return a.x < b.x
+        }
+
+        func cross(_ o: SIMD2<Float>, _ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float {
+            (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+        }
+
+        var lower: [SIMD2<Float>] = []
+        for p in sorted {
+            while lower.count >= 2 && cross(lower[lower.count - 2], lower[lower.count - 1], p) <= 0 {
+                lower.removeLast()
+            }
+            lower.append(p)
+        }
+
+        var upper: [SIMD2<Float>] = []
+        for p in sorted.reversed() {
+            while upper.count >= 2 && cross(upper[upper.count - 2], upper[upper.count - 1], p) <= 0 {
+                upper.removeLast()
+            }
+            upper.append(p)
+        }
+
+        lower.removeLast()
+        upper.removeLast()
+        return lower + upper
+    }
+
+    /// Build / update a translucent floor polygon entity from the hull points.
+    private func updateFloorOutlineEntity(with hullWorld: [SIMD3<Float>], in arView: ARView) {
+        guard hullWorld.count >= 3 else { return }
+
+        // Centre of hull for anchor position
+        let sum = hullWorld.reduce(SIMD3<Float>(repeating: 0)) { $0 + $1 }
+        let center = sum / Float(hullWorld.count)
+
+        // Local positions: first vertex is centre (fan), then hull points relative to centre
+        var positions: [SIMD3<Float>] = [SIMD3<Float>(repeating: 0)]
+        positions.append(contentsOf: hullWorld.map { $0 - center })
+
+        // Triangulate as fan from centre
+        var indices: [UInt32] = []
+        if positions.count >= 4 {
+            for i in 1..<(positions.count - 1) {
+                indices.append(0)
+                indices.append(UInt32(i))
+                indices.append(UInt32(i + 1))
+            }
+        }
+
+        guard !indices.isEmpty else { return }
+
+        if #available(iOS 15.0, *) {
+            var descriptor = MeshDescriptor()
+            descriptor.positions = MeshBuffer(positions)
+            descriptor.primitives = .triangles(indices)
+
+            guard let mesh = try? MeshResource.generate(from: [descriptor]) else {
+                return
+            }
+
+            var material = SimpleMaterial()
+            // Subtle white translucent fill over the floor
+            material.color = .init(tint: UIColor.white.withAlphaComponent(0.18), texture: nil)
+            material.metallic = 0.0
+            material.roughness = 0.2
+
+            let entity = ModelEntity(mesh: mesh, materials: [material])
+
+            // Create / update anchor at centre
+            let anchor: AnchorEntity
+            if let existing = floorOutlineAnchor {
+                anchor = existing
+                anchor.position = center
+            } else {
+                anchor = AnchorEntity(world: center)
+                floorOutlineAnchor = anchor
+                arView.scene.addAnchor(anchor)
+            }
+
+            // Replace previous outline entity
+            if let old = floorOutlineEntity {
+                old.removeFromParent()
+            }
+            floorOutlineEntity = entity
+            anchor.addChild(entity)
+        }
+    }
+
     private func sendEvent(_ data: [String: Any]) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -883,21 +1132,25 @@ extension RoomScannerController: ARSessionDelegate {
     }
 
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
-        // Only process mesh anchors when actively scanning
+        // Only process anchors when actively scanning
         guard isScanning else { return }
         for anchor in anchors {
             if let meshAnchor = anchor as? ARMeshAnchor {
                 processMeshAnchor(meshAnchor, isNew: true)
+            } else if let plane = anchor as? ARPlaneAnchor {
+                handlePlaneAnchor(plane)
             }
         }
     }
 
     func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
-        // Only process mesh anchors when actively scanning
+        // Only process anchors when actively scanning
         guard isScanning else { return }
         for anchor in anchors {
             if let meshAnchor = anchor as? ARMeshAnchor {
                 processMeshAnchor(meshAnchor, isNew: false)
+            } else if let plane = anchor as? ARPlaneAnchor {
+                handlePlaneAnchor(plane)
             }
         }
     }
@@ -972,9 +1225,16 @@ extension RoomScannerController: ARSessionDelegate {
             totalVertices = meshAnchors.values.reduce(0) { $0 + $1.geometry.vertices.count }
             totalFaces = meshAnchors.values.reduce(0) { $0 + $1.geometry.faces.count }
         }
+        
+        // MESH PERSISTENCE: Backup mesh data periodically to prevent data loss
+        // on plain/glass surfaces that may cause tracking issues
+        backupMeshDataIfBetter()
 
         // Update room bounds
         updateRoomBounds(meshAnchor: meshAnchor)
+
+        // Update floor outline overlay (derived from LiDAR mesh)
+        updateFloorOutlineIfNeeded()
 
         // Only create visual entities when actively scanning
         // After stopping, we keep meshAnchors data but don't show visuals
@@ -1549,7 +1809,8 @@ extension RoomScannerController: ARSessionDelegate {
 
         for (index, frame) in textureFrames.enumerated() {
             guard let image = pixelBufferToUIImage(frame.image),
-                  let jpegData = image.jpegData(compressionQuality: 0.9) else {
+                  // SERVER-OPTIMIZED: Good quality, faster processing
+                  let jpegData = image.jpegData(compressionQuality: 0.88) else {
                 continue
             }
 
@@ -1823,6 +2084,103 @@ extension RoomScannerController: ARSessionDelegate {
         // Draw smoothed image back
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: size, height: size))
         print("   ✅ Applied smoothing filter")
+    }
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // MARK: - Mesh Persistence & Backup
+    // ═══════════════════════════════════════════════════════════════════════
+    
+    /// Calculates total vertex count from mesh anchors
+    private func calculateTotalVertices(from anchors: [UUID: ARMeshAnchor]) -> Int {
+        var total = 0
+        for anchor in anchors.values {
+            total += anchor.geometry.vertices.count
+        }
+        return total
+    }
+    
+    /// Calculates total face count from mesh anchors
+    private func calculateTotalFaces(from anchors: [UUID: ARMeshAnchor]) -> Int {
+        var total = 0
+        for anchor in anchors.values {
+            total += anchor.geometry.faces.count
+        }
+        return total
+    }
+    
+    /// Backs up current mesh data if it's better than existing backup
+    /// Called periodically during scanning to preserve valid mesh data
+    private func backupMeshDataIfBetter() {
+        let now = Date()
+        guard now.timeIntervalSince(lastBackupTime) >= backupInterval else {
+            return // Too soon since last backup
+        }
+        
+        let currentVertexCount = calculateTotalVertices(from: meshAnchors)
+        let currentFaceCount = calculateTotalFaces(from: meshAnchors)
+        
+        // Only backup if current mesh has meaningful data
+        guard currentVertexCount > 100 && currentFaceCount > 50 else {
+            return // Not enough data to backup
+        }
+        
+        // Only backup if current mesh is better than or similar to existing backup
+        // This prevents overwriting good backup with degraded mesh
+        let vertexThreshold = Int(Double(backupVertexCount) * 0.8) // Allow 20% degradation
+        if currentVertexCount >= vertexThreshold || backupVertexCount == 0 {
+            backupMeshAnchors = meshAnchors
+            backupVertexCount = currentVertexCount
+            backupFaceCount = currentFaceCount
+            lastBackupTime = now
+            print("💾 Mesh backup updated: \(currentVertexCount) vertices, \(currentFaceCount) faces")
+        }
+    }
+    
+    /// Validates mesh quality before export
+    /// Returns: (isValid, warningMessage)
+    private func validateMeshQuality() -> (isValid: Bool, warning: String?) {
+        let vertexCount = calculateTotalVertices(from: meshAnchors)
+        let faceCount = calculateTotalFaces(from: meshAnchors)
+        
+        if vertexCount < 100 || faceCount < 50 {
+            // Check backup
+            if backupVertexCount > 100 && backupFaceCount > 50 {
+                return (true, "Current mesh degraded. Backup mesh will be used.")
+            }
+            return (false, "Insufficient mesh data. Try scanning more textured surfaces.")
+        }
+        
+        if vertexCount < 500 {
+            return (true, "Mesh quality is low. Consider scanning more surfaces.")
+        }
+        
+        return (true, nil)
+    }
+    
+    /// Forces an immediate mesh backup (call before stopping scan)
+    func forceMeshBackup() {
+        let currentVertexCount = calculateTotalVertices(from: meshAnchors)
+        let currentFaceCount = calculateTotalFaces(from: meshAnchors)
+        
+        if currentVertexCount > 100 {
+            backupMeshAnchors = meshAnchors
+            backupVertexCount = currentVertexCount
+            backupFaceCount = currentFaceCount
+            print("💾 Forced mesh backup: \(currentVertexCount) vertices, \(currentFaceCount) faces")
+        }
+    }
+    
+    /// Returns mesh statistics for debugging
+    func getMeshStats() -> [String: Any] {
+        return [
+            "currentAnchors": meshAnchors.count,
+            "currentVertices": calculateTotalVertices(from: meshAnchors),
+            "currentFaces": calculateTotalFaces(from: meshAnchors),
+            "backupAnchors": backupMeshAnchors.count,
+            "backupVertices": backupVertexCount,
+            "backupFaces": backupFaceCount,
+            "hasValidBackup": backupVertexCount > 100
+        ]
     }
 }
 

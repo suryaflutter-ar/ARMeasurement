@@ -22,9 +22,22 @@ final class ScanManager: NSObject, ARSessionDelegate {
     private var meshEntities: [UUID: ModelEntity] = [:]
     private var anchorEntities: [UUID: AnchorEntity] = [:]
     private var roomBounds: (min: SIMD3<Float>, max: SIMD3<Float>)?
-    // Track mesh anchor age for blue/white visualization
+    // Track mesh anchor age for blue/white visualization and simple coverage.
     private var meshAnchorFirstSeen: [UUID: Date] = [:]
     private var meshAnchorUpdateCount: [UUID: Int] = [:]
+    // Mesh coverage tracking: which anchors have been "seen" by captured frames.
+    private var coveredMeshAnchors: Set<UUID> = []
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // MESH PERSISTENCE: Backup mesh data to prevent export failure
+    // ═══════════════════════════════════════════════════════════════════════
+    // Problem: Plain surfaces (walls) or glass surfaces may cause ARKit to lose
+    // tracking and clear mesh data. This backup ensures we always have valid
+    // mesh data for export.
+    private var backupMeshAnchors: [UUID: ARMeshAnchor] = [:]
+    private var lastBackupTime: Date = Date()
+    private let backupInterval: TimeInterval = 2.0
+    private var backupVertexCount: Int = 0
 
     init(session: ARSession, arView: ARView) {
         self.session = session
@@ -76,6 +89,7 @@ final class ScanManager: NSObject, ARSessionDelegate {
         roomBounds = nil
         meshAnchorFirstSeen.removeAll()
         meshAnchorUpdateCount.removeAll()
+        coveredMeshAnchors.removeAll()
         
         isRunning = true
         nextFrameIndex = 1
@@ -85,6 +99,10 @@ final class ScanManager: NSObject, ARSessionDelegate {
     /// Stops capture, keeps ARSession running (camera visible) and writes manifest.json.
     func stop() {
         guard isRunning else { return }
+        
+        // MESH PERSISTENCE: Force backup before stopping
+        forceMeshBackup()
+        
         isRunning = false
         // Don't pause session - keep camera running
         // session.pause()  // Commented out to keep camera visible
@@ -147,6 +165,8 @@ final class ScanManager: NSObject, ARSessionDelegate {
                 processMeshAnchorForVisualization(meshAnchor, isNew: false)
             }
         }
+        // MESH PERSISTENCE: Backup mesh periodically during updates
+        backupMeshDataIfBetter()
     }
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
@@ -205,7 +225,7 @@ final class ScanManager: NSObject, ARSessionDelegate {
         guard isRunning else { return }
         
         // Store mesh anchor
-        meshAnchors[meshAnchor.identifier] = meshAnchor
+            meshAnchors[meshAnchor.identifier] = meshAnchor
         
         // Track mesh anchor age for blue/white visualization
         if isNew {
@@ -215,7 +235,7 @@ final class ScanManager: NSObject, ARSessionDelegate {
             meshAnchorUpdateCount[meshAnchor.identifier] = (meshAnchorUpdateCount[meshAnchor.identifier] ?? 0) + 1
         }
         
-        // Update room bounds
+        // Update room bounds and basic coverage info
         updateRoomBounds(meshAnchor: meshAnchor)
         
         // Create visual entities (iOS 15.0+)
@@ -502,6 +522,26 @@ final class ScanManager: NSObject, ARSessionDelegate {
             }
         }
     }
+
+    // MARK: - Mesh Coverage Feedback (for future UI / guidance)
+
+    /// Marks anchors as covered based on visibility from the current camera pose.
+    /// Call this from places where you know which anchors are in view when a
+    /// keyframe is captured (for now this is a utility for future use).
+    func updateMeshCoverage(visibleAnchors: [ARMeshAnchor]) {
+        for anchor in visibleAnchors {
+            coveredMeshAnchors.insert(anchor.identifier)
+        }
+    }
+
+    /// Returns the percentage (0–100) of mesh anchors that have not yet been
+    /// marked as covered by any captured keyframe.
+    func uncoveredMeshPercentage() -> Float {
+        let total = meshAnchors.count
+        guard total > 0 else { return 0 }
+        let uncovered = meshAnchors.values.filter { !coveredMeshAnchors.contains($0.identifier) }.count
+        return Float(uncovered) / Float(total) * 100.0
+    }
     
     // MARK: - Wireframe Texture Generation
 
@@ -651,6 +691,73 @@ final class ScanManager: NSObject, ARSessionDelegate {
 
         let options = TextureResource.CreateOptions(semantic: .color)
         return try? TextureResource.generate(from: cgImage, options: options)
+    }
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // MARK: - Mesh Persistence & Backup
+    // ═══════════════════════════════════════════════════════════════════════
+    
+    /// Calculates total vertex count from mesh anchors
+    private func calculateTotalVertices() -> Int {
+        var total = 0
+        for anchor in meshAnchors.values {
+            total += anchor.geometry.vertices.count
+        }
+        return total
+    }
+    
+    /// Backs up current mesh data if it's better than existing backup
+    private func backupMeshDataIfBetter() {
+        let now = Date()
+        guard now.timeIntervalSince(lastBackupTime) >= backupInterval else {
+            return
+        }
+        
+        let currentVertexCount = calculateTotalVertices()
+        guard currentVertexCount > 100 else {
+            return // Not enough data
+        }
+        
+        // Only backup if current is better or similar to existing
+        let threshold = Int(Double(backupVertexCount) * 0.8)
+        if currentVertexCount >= threshold || backupVertexCount == 0 {
+            backupMeshAnchors = meshAnchors
+            backupVertexCount = currentVertexCount
+            lastBackupTime = now
+            print("💾 ScanManager: Mesh backup updated (\(currentVertexCount) vertices)")
+        }
+    }
+    
+    /// Forces an immediate mesh backup
+    private func forceMeshBackup() {
+        let currentVertexCount = calculateTotalVertices()
+        if currentVertexCount > 100 {
+            backupMeshAnchors = meshAnchors
+            backupVertexCount = currentVertexCount
+            print("💾 ScanManager: Forced mesh backup (\(currentVertexCount) vertices)")
+        }
+    }
+    
+    /// Returns valid mesh anchors for export (uses backup if current is empty)
+    func getMeshAnchorsForExport() -> [UUID: ARMeshAnchor] {
+        if meshAnchors.isEmpty && !backupMeshAnchors.isEmpty {
+            print("⚠️ ScanManager: Using backup mesh for export (\(backupVertexCount) vertices)")
+            return backupMeshAnchors
+        }
+        
+        // Use backup if current is significantly degraded
+        let currentCount = calculateTotalVertices()
+        if backupVertexCount > currentCount * 2 && backupVertexCount > 1000 {
+            print("⚠️ ScanManager: Current mesh degraded, using backup (\(backupVertexCount) vs \(currentCount) vertices)")
+            return backupMeshAnchors
+        }
+        
+        return meshAnchors
+    }
+    
+    /// Returns mesh statistics
+    func getMeshStats() -> (current: Int, backup: Int, anchors: Int) {
+        return (calculateTotalVertices(), backupVertexCount, meshAnchors.count)
     }
 }
 
