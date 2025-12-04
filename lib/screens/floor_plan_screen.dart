@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:path_provider/path_provider.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_state.dart';
 import '../models/floor_plan.dart';
 import '../models/measurement_point.dart';
-import '../widgets/floor_plan_widget.dart';
 import '../widgets/floor_plan_3d_widget.dart';
 import '../widgets/floor_plan_3d_paint_widget.dart';
+import '../widgets/polycam_floor_plan/polycam_floor_plan.dart';
 import '../services/roomplan_service.dart';
 import '../services/floor_plan_storage_service.dart';
 import '../services/preferences_service.dart';
@@ -24,10 +25,13 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   bool _showMeasurements = true;
   bool _showLabels = false; // Labels hidden by default - user can enable via settings
   bool _autoRotate = false; // Auto-rotate disabled by default - user can enable via settings
-  final double _scale = 1.0;
   bool _is3DView = false; // Start with 2D view
   bool _isPaintView = false; // Paint view for material customization
   MeasurementUnit _measurementUnit = MeasurementUnit.imperial; // Default to feet/inches
+  
+  // Cache the USDZ path future to prevent continuous rebuilds
+  String? _lastFloorPlanId;
+  Future<String?>? _usdzPathFuture;
   
   @override
   void initState() {
@@ -41,6 +45,113 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       _measurementUnit = unit;
     });
   }
+  
+  /// Get or create cached USDZ path future for a floor plan
+  Future<String?> _getCachedUsdzPath(FloorPlan floorPlan) {
+    // If floor plan changed, create new future
+    if (_lastFloorPlanId != floorPlan.id || _usdzPathFuture == null) {
+      debugPrint('🔍 USDZ Cache: Creating new future for ${floorPlan.id} (was: $_lastFloorPlanId)');
+      _lastFloorPlanId = floorPlan.id;
+      _usdzPathFuture = _getUsdzFilePath(floorPlan).then((result) {
+        debugPrint('🔍 USDZ Cache: Result for ${floorPlan.id}: $result');
+        // Run diagnostic check
+        _runUsdzDiagnostic(floorPlan.id, result);
+        return result;
+      });
+    }
+    return _usdzPathFuture!;
+  }
+  
+  /// Diagnostic function to check USDZ file status
+  Future<void> _runUsdzDiagnostic(String planId, String? resolvedPath) async {
+    debugPrint('');
+    debugPrint('🔬 ========== USDZ DIAGNOSTIC FOR $planId ==========');
+    
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final docsPath = docsDir.path;
+      
+      debugPrint('🔬 Documents directory: $docsPath');
+      debugPrint('🔬 Resolved USDZ path: $resolvedPath');
+      
+      // Check if floor_plans directory exists
+      final floorPlansDir = Directory('$docsPath/floor_plans');
+      final floorPlansDirExists = await floorPlansDir.exists();
+      debugPrint('🔬 floor_plans/ directory exists: $floorPlansDirExists');
+      
+      if (floorPlansDirExists) {
+        // List all subdirectories in floor_plans
+        final contents = await floorPlansDir.list().toList();
+        debugPrint('🔬 Contents of floor_plans/ (${contents.length} items):');
+        for (final item in contents) {
+          final name = item.path.split('/').last;
+          if (item is Directory) {
+            debugPrint('🔬   📁 $name/');
+            // List contents of each plan directory
+            final planContents = await item.list().toList();
+            for (final planItem in planContents) {
+              final itemName = planItem.path.split('/').last;
+              if (planItem is File) {
+                final size = await planItem.length();
+                debugPrint('🔬      📄 $itemName ($size bytes)');
+              }
+            }
+          } else if (item is File) {
+            debugPrint('🔬   📄 $name');
+          }
+        }
+      }
+      
+      // Check specific plan directory
+      final specificPlanDir = Directory('$docsPath/floor_plans/$planId');
+      final specificPlanDirExists = await specificPlanDir.exists();
+      debugPrint('🔬 floor_plans/$planId/ exists: $specificPlanDirExists');
+      
+      if (specificPlanDirExists) {
+        final planContents = await specificPlanDir.list().toList();
+        debugPrint('🔬 Contents of floor_plans/$planId/:');
+        for (final item in planContents) {
+          final name = item.path.split('/').last;
+          if (item is File) {
+            final size = await item.length();
+            debugPrint('🔬   📄 $name ($size bytes)');
+          }
+        }
+        
+        // Check for model.usdz specifically
+        final modelFile = File('$docsPath/floor_plans/$planId/model.usdz');
+        final modelExists = await modelFile.exists();
+        debugPrint('🔬 model.usdz exists: $modelExists');
+        if (modelExists) {
+          final size = await modelFile.length();
+          debugPrint('🔬 model.usdz size: $size bytes');
+          debugPrint('🔬 model.usdz full path: ${modelFile.path}');
+        }
+      }
+      
+      // Check resolved path
+      if (resolvedPath != null && resolvedPath.isNotEmpty) {
+        final resolvedFile = File(resolvedPath);
+        final resolvedExists = await resolvedFile.exists();
+        debugPrint('🔬 Resolved file exists: $resolvedExists');
+        if (resolvedExists) {
+          final size = await resolvedFile.length();
+          debugPrint('🔬 Resolved file size: $size bytes');
+        } else {
+          debugPrint('🔬 ❌ RESOLVED FILE DOES NOT EXIST!');
+        }
+      } else {
+        debugPrint('🔬 ❌ No resolved path provided');
+      }
+      
+    } catch (e) {
+      debugPrint('🔬 ❌ Diagnostic error: $e');
+    }
+    
+    debugPrint('🔬 ========== END DIAGNOSTIC ==========');
+    debugPrint('');
+  }
+  
 
   @override
   Widget build(BuildContext context) {
@@ -247,22 +358,24 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   }
 
   Widget _build2DView(FloorPlan floorPlan) {
-    return InteractiveViewer(
+    // Convert app FloorPlan to FloorPlanData for new Polycam widget
+    final floorPlanData = FloorPlanConverter.convert(floorPlan);
+    
+    // Determine theme based on system brightness
+    final brightness = MediaQuery.of(context).platformBrightness;
+    final theme = brightness == Brightness.dark 
+        ? FloorPlanTheme.dark 
+        : FloorPlanTheme.light;
+    
+    return PolycamFloorPlanWidget(
+      floorPlan: floorPlanData,
+      theme: theme,
+      showMeasurements: _showMeasurements,
+      showLabels: _showLabels,
+      showGrid: false,
       minScale: 0.5,
       maxScale: 5.0,
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          child: FloorPlanWidget(
-            floorPlan: floorPlan,
-            showMeasurements: _showMeasurements,
-            showLabels: _showLabels,
-            autoRotate: _autoRotate,
-            scale: _scale,
-            measurementUnit: _measurementUnit,
-          ),
-        ),
-      ),
+      padding: const EdgeInsets.all(16),
     );
   }
 
@@ -270,7 +383,9 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       child: FutureBuilder<String?>(
-        future: _getUsdzFilePath(floorPlan),
+        // Use cached future to prevent continuous rebuilds
+        key: ValueKey('3d_view_future_${floorPlan.id}'),
+        future: _getCachedUsdzPath(floorPlan),
         builder: (context, snapshot) {
           // Show loading indicator while fetching USDZ path
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -294,6 +409,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
           
           // Pass the USDZ path to the 3D widget
           return FloorPlan3DWidget(
+            key: ValueKey('3d_widget_${floorPlan.id}_${snapshot.data}'),
             floorPlan: floorPlan,
             usdzFilePath: snapshot.data,
           );
@@ -304,7 +420,9 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
 
   Widget _buildPaintView(FloorPlan floorPlan) {
     return FutureBuilder<String?>(
-      future: _getUsdzFilePath(floorPlan),
+      // Use cached future to prevent continuous rebuilds
+      key: ValueKey('paint_view_future_${floorPlan.id}'),
+      future: _getCachedUsdzPath(floorPlan),
       builder: (context, snapshot) {
         // Show loading indicator while fetching USDZ path
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -325,6 +443,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         
         // Pass the USDZ path to the paint widget
         return FloorPlan3DPaintWidget(
+          key: ValueKey('paint_widget_${floorPlan.id}_${snapshot.data}'),
           floorPlan: floorPlan,
           usdzFilePath: snapshot.data,
         );
@@ -354,62 +473,237 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   }
 
   Future<String?> _getUsdzFilePath(FloorPlan floorPlan) async {
-    debugPrint('🔍 DEBUG: Starting USDZ file path resolution for floor plan: ${floorPlan.id}');
+    debugPrint('');
+    debugPrint('🔍 ========== USDZ RESOLUTION DEBUG ==========');
+    debugPrint('🔍 Floor Plan ID: ${floorPlan.id}');
+    debugPrint('🔍 Floor Plan Name: ${floorPlan.name}');
 
-    try {
-      final roomPlanUsdzPath = await RoomPlanService.getUsdzFilePath();
-      if (roomPlanUsdzPath != null &&
-          roomPlanUsdzPath.isNotEmpty &&
-          await File(roomPlanUsdzPath).exists()) {
-        debugPrint('🏠 FloorPlan: Using USDZ path from RoomPlan service: $roomPlanUsdzPath');
-        return roomPlanUsdzPath;
-      }
-    } catch (e) {
-      debugPrint('🏠 FloorPlan: Error getting USDZ path from RoomPlan service: $e');
-    }
-
+    // PRIORITY 1: Try to find the stored USDZ path for THIS specific floor plan
     RecentFloorPlan? storedPlan;
     try {
       final recentPlans = await FloorPlanStorageService.getRecentFloorPlans();
+      debugPrint('🔍 Total recent plans in storage: ${recentPlans.length}');
+      
+      // Log ALL plans to see what's stored
+      for (int i = 0; i < recentPlans.length; i++) {
+        final plan = recentPlans[i];
+        debugPrint('🔍   Plan[$i]: ${plan.id}');
+        debugPrint('🔍     Name: ${plan.name}');
+        debugPrint('🔍     JSON: ${plan.jsonFilePath}');
+        debugPrint('🔍     USDZ: ${plan.usdzFilePath}');
+      }
+      
       for (final plan in recentPlans) {
         if (plan.id == floorPlan.id) {
           storedPlan = plan;
+          debugPrint('🔍 ✅ Found matching plan by ID');
           break;
         }
       }
+      // Only match by name if we haven't found by ID
       if (storedPlan == null && recentPlans.isNotEmpty) {
-        storedPlan = recentPlans.firstWhere(
-          (plan) => plan.name == floorPlan.name,
-          orElse: () => recentPlans.first,
-        );
+        for (final plan in recentPlans) {
+          if (plan.name == floorPlan.name) {
+            storedPlan = plan;
+            debugPrint('🔍 ✅ Found matching plan by NAME');
+            break;
+          }
+        }
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('🔍 ❌ Error getting recent plans: $e');
       storedPlan = null;
     }
 
+    debugPrint('🔍 Stored plan found: ${storedPlan != null}');
+    debugPrint('🔍 Stored USDZ path: "${storedPlan?.usdzFilePath ?? 'null'}"');
+
+    // PRIORITY 2: Use the stored floor plan's USDZ path (from floor_plans/{id}/model.usdz)
     final metadataUsdz = floorPlan.metadata?['usdzFilePath'] as String?;
+    debugPrint('🔍 Metadata USDZ path: "$metadataUsdz"');
+    
     final candidatePaths = <String?>[
-      storedPlan?.usdzFilePath,
-      metadataUsdz,
-      'floor_plans/${floorPlan.id}/model.usdz',
+      storedPlan?.usdzFilePath,  // First: stored path from SharedPreferences
+      metadataUsdz,              // Second: path from floor plan metadata
+      'floor_plans/${floorPlan.id}/model.usdz',  // Third: standard location
     ];
 
-    for (final candidate in candidatePaths) {
-      if (candidate == null || candidate.isEmpty) continue;
+    debugPrint('🔍 Checking candidate paths:');
+    for (int i = 0; i < candidatePaths.length; i++) {
+      final candidate = candidatePaths[i];
+      debugPrint('🔍   [$i] "$candidate"');
+      
+      if (candidate == null || candidate.isEmpty) {
+        debugPrint('🔍       -> Skipped (null/empty)');
+        continue;
+      }
+      
       final resolved = await FloorPlanStorageService.resolveStoredPath(candidate);
-      if (resolved != null && await File(resolved).exists()) {
-        if (storedPlan != null) {
-          await FloorPlanStorageService.addUsdzPathToExistingScan(
-            storedPlan.id,
-            resolved,
-          );
+      debugPrint('🔍       -> Resolved to: "$resolved"');
+      
+      if (resolved != null) {
+        final exists = await File(resolved).exists();
+        debugPrint('🔍       -> File exists: $exists');
+        
+        if (exists) {
+          final file = File(resolved);
+          final size = await file.length();
+          debugPrint('🔍       -> File size: $size bytes');
+          debugPrint('🔍 ========== USING THIS PATH ==========');
+          debugPrint('🔍 ✅ Final USDZ path: $resolved');
+          debugPrint('');
+          
+          if (storedPlan != null && storedPlan.usdzFilePath != resolved) {
+            await FloorPlanStorageService.addUsdzPathToExistingScan(storedPlan.id, resolved);
+          }
+          return resolved;
         }
-        return resolved;
       }
     }
 
-    debugPrint('🏠 FloorPlan: No USDZ file found for floor plan: ${floorPlan.name}');
+    // PRIORITY 3: Search for USDZ file alongside JSON file
+    if (storedPlan != null && storedPlan.jsonFilePath.isNotEmpty) {
+      final foundUsdz = await _searchForUsdzNearJson(storedPlan.jsonFilePath, storedPlan.id);
+      if (foundUsdz != null) {
+        debugPrint('🔍 USDZ Resolution: ✅ Found near JSON: $foundUsdz');
+        await FloorPlanStorageService.addUsdzPathToExistingScan(storedPlan.id, foundUsdz);
+        return foundUsdz;
+      }
+    }
+
+    // PRIORITY 4: Fall back to RoomPlanService ONLY if this IS the current/latest scan
+    // Check if the floor plan ID matches what RoomPlan has stored
+    debugPrint('🔍 Checking RoomPlanService fallback...');
+    try {
+      final currentJsonPath = await RoomPlanService.getJsonFilePath();
+      final roomPlanUsdzPath = await RoomPlanService.getUsdzFilePath();
+      
+      debugPrint('🔍 RoomPlanService currentJsonPath: "$currentJsonPath"');
+      debugPrint('🔍 RoomPlanService usdzPath: "$roomPlanUsdzPath"');
+      
+      // Only use RoomPlanService path if this floor plan matches the current scan
+      // Check by comparing timestamps in the ID or by matching JSON paths
+      bool isCurrentScan = false;
+      
+      if (currentJsonPath != null) {
+        // Extract timestamp from floor plan ID (e.g., "roomplan_1764786312987")
+        final floorPlanTimestamp = RegExp(r'(\d{10,})').firstMatch(floorPlan.id)?.group(1);
+        final currentJsonTimestamp = RegExp(r'(\d{10,})').firstMatch(currentJsonPath)?.group(1);
+        
+        debugPrint('🔍 FloorPlan timestamp: $floorPlanTimestamp');
+        debugPrint('🔍 Current JSON timestamp: $currentJsonTimestamp');
+        
+        if (floorPlanTimestamp != null && currentJsonTimestamp != null) {
+          // Consider it the same scan if timestamps are within 10 seconds
+          final fpTs = int.tryParse(floorPlanTimestamp) ?? 0;
+          final cjTs = int.tryParse(currentJsonTimestamp) ?? 0;
+          final diff = (fpTs - cjTs).abs();
+          isCurrentScan = diff < 10000; // 10 seconds tolerance
+          debugPrint('🔍 Timestamp difference: $diff ms, isCurrentScan: $isCurrentScan');
+        }
+      }
+      
+      // If no stored plan found, this might be a newly created floor plan
+      if (storedPlan == null) {
+        debugPrint('🔍 No stored plan found - assuming current scan');
+        isCurrentScan = true;
+      }
+      
+      if (isCurrentScan &&
+          roomPlanUsdzPath != null &&
+          roomPlanUsdzPath.isNotEmpty &&
+          await File(roomPlanUsdzPath).exists()) {
+        debugPrint('🔍 ========== USING ROOMPLAN SERVICE ==========');
+        debugPrint('🔍 ✅ Using RoomPlanService (IS current scan): $roomPlanUsdzPath');
+        debugPrint('');
+        return roomPlanUsdzPath;
+      } else if (!isCurrentScan) {
+        debugPrint('🔍 ⚠️ NOT using RoomPlanService - this is NOT the current scan!');
+        debugPrint('🔍 ⚠️ Floor plan is from a previous scan, RoomPlanService has different model');
+      }
+    } catch (e) {
+      debugPrint('🔍 ❌ Error from RoomPlanService: $e');
+    }
+
+    debugPrint('🔍 ========== NO USDZ FOUND ==========');
+    debugPrint('🔍 ❌ No USDZ file found for floor plan: ${floorPlan.id}');
+    debugPrint('');
     return null;
+  }
+  
+  /// Search for USDZ file near the JSON file or in common locations
+  Future<String?> _searchForUsdzNearJson(String jsonFilePath, String planId) async {
+    try {
+      // Resolve the JSON path first
+      final resolvedJson = await FloorPlanStorageService.resolveStoredPath(jsonFilePath);
+      if (resolvedJson == null) return null;
+      
+      final jsonFile = File(resolvedJson);
+      if (!await jsonFile.exists()) return null;
+      
+      final jsonDir = jsonFile.parent;
+      
+      // Look for USDZ files in same directory as JSON
+      final files = await jsonDir.list().toList();
+      for (final entity in files) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+          return entity.path;
+        }
+      }
+      
+      // Check parent directory
+      final parentDir = jsonDir.parent;
+      if (await parentDir.exists()) {
+        final parentFiles = await parentDir.list().toList();
+        for (final entity in parentFiles) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            return entity.path;
+          }
+        }
+      }
+      
+      // Check the floor_plans/{planId} folder
+      final docsDir = await getApplicationDocumentsDirectory();
+      final planDir = Directory('${docsDir.path}/floor_plans/$planId');
+      if (await planDir.exists()) {
+        final planFiles = await planDir.list().toList();
+        for (final entity in planFiles) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            return entity.path;
+          }
+        }
+      }
+      
+      // Check RoomDataScans folder for matching timestamp
+      final roomDataDir = Directory('${docsDir.path}/RoomDataScans');
+      if (await roomDataDir.exists()) {
+        final roomFiles = await roomDataDir.list().toList();
+        
+        // Try to find USDZ with similar name to JSON
+        final jsonFileName = resolvedJson.split('/').last;
+        final baseName = jsonFileName.replaceAll('.json', '');
+        
+        for (final entity in roomFiles) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            final usdzName = entity.path.split('/').last;
+            if (usdzName.contains(baseName.replaceAll('floorplan', '').replaceAll('room_scan_', ''))) {
+              return entity.path;
+            }
+          }
+        }
+        
+        // Just return the first USDZ if only one exists
+        final usdzFiles = roomFiles.where((f) => f is File && f.path.toLowerCase().endsWith('.usdz')).toList();
+        if (usdzFiles.length == 1) {
+          return usdzFiles.first.path;
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      debugPrint('🔍 USDZ Search Error: $e');
+      return null;
+    }
   }
 
   // Removed unused _getBundlePath, _getIOSBundlePath, and _resolveFlutterAssetPath methods

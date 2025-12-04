@@ -170,16 +170,16 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
   }
 
   Widget _build3DView() {
-    debugPrint('🏠 3D: Loading RoomPlan USDZ model viewer');
-    
     return Container(
       height: 500,
       color: Colors.grey.shade100,
       child: Stack(
         children: [
           // Native SceneKit Viewer (same as paint widget)
+          // IMPORTANT: Use unique key to force recreation when path changes
           if (Platform.isIOS && widget.usdzFilePath != null)
             UiKitView(
+              key: ValueKey('usdz_3d_${widget.floorPlan.id}_${widget.usdzFilePath}'),
               viewType: 'usdz-viewer',
               creationParams: {
                 'usdzFilePath': widget.usdzFilePath,

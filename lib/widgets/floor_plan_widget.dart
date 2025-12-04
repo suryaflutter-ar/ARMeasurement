@@ -294,7 +294,7 @@ class FloorPlanPainter extends CustomPainter {
   void _drawRoom(Canvas canvas, Room room, int roomIndex) {
     if (room.walls.isEmpty) return;
 
-    // Separate floor polygon walls from actual walls
+    // Separate floor polygon walls from actual walls (interior/partition walls)
     final floorPolygonWalls = room.walls.where((wall) => 
       wall.metadata?['source'] == 'floor_polygon'
     ).toList();
@@ -303,13 +303,62 @@ class FloorPlanPainter extends CustomPainter {
       wall.metadata?['source'] == 'wall_transform'
     ).toList();
     
-    debugPrint('🏠 FloorPlanWidget: Found ${floorPolygonWalls.length} floor polygon walls and ${actualWalls.length} actual walls');
+    debugPrint('🏠 ====== ROOM $roomIndex COORDINATE DEBUG ======');
+    debugPrint('🏠 FloorPlanWidget: Found ${floorPolygonWalls.length} floor polygon walls and ${actualWalls.length} actual/interior walls');
+    
+    // DEBUG: Print floor polygon coordinate ranges
+    if (floorPolygonWalls.isNotEmpty) {
+      final xValues = floorPolygonWalls.map((w) => w.position.x).toList();
+      final yValues = floorPolygonWalls.map((w) => w.position.y).toList();
+      final zValues = floorPolygonWalls.map((w) => w.position.z).toList();
+      final minX = xValues.reduce((a, b) => a < b ? a : b);
+      final maxX = xValues.reduce((a, b) => a > b ? a : b);
+      final minY = yValues.reduce((a, b) => a < b ? a : b);
+      final maxY = yValues.reduce((a, b) => a > b ? a : b);
+      final minZ = zValues.reduce((a, b) => a < b ? a : b);
+      final maxZ = zValues.reduce((a, b) => a > b ? a : b);
+      
+      debugPrint('🏠 Floor X range: ${minX.toStringAsFixed(2)} to ${maxX.toStringAsFixed(2)} (width: ${(maxX - minX).toStringAsFixed(2)}m)');
+      debugPrint('🏠 Floor Y range: ${minY.toStringAsFixed(2)} to ${maxY.toStringAsFixed(2)} (${minY.abs() < 0.5 ? "≈0 = HEIGHT" : "has range = DEPTH"})');
+      debugPrint('🏠 Floor Z range: ${minZ.toStringAsFixed(2)} to ${maxZ.toStringAsFixed(2)} (${minZ.abs() < 0.5 && maxZ.abs() < 0.5 ? "≈0" : "has range = DEPTH"})');
+      
+      // Determine which coordinate system is being used
+      final yNearZero = minY.abs() < 0.5 && maxY.abs() < 0.5;
+      final zNearZero = minZ.abs() < 0.5 && maxZ.abs() < 0.5;
+      if (yNearZero && !zNearZero) {
+        debugPrint('🏠 DETECTED: Y-up system (Y≈0), using X and Z for 2D floor plan');
+      } else if (zNearZero && !yNearZero) {
+        debugPrint('🏠 DETECTED: Z-up system (Z≈0), using X and Y for 2D floor plan');
+      } else {
+        debugPrint('🏠 AMBIGUOUS: Using default X and Z for 2D floor plan');
+      }
+    }
+    
+    // DEBUG: Print wall coordinate ranges for comparison
+    if (actualWalls.isNotEmpty) {
+      final wallXValues = actualWalls.map((w) => w.position.x).toList();
+      final wallYValues = actualWalls.map((w) => w.position.y).toList();
+      final wallZValues = actualWalls.map((w) => w.position.z).toList();
+      debugPrint('🧱 Wall X range: ${wallXValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${wallXValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)}');
+      debugPrint('🧱 Wall Y range: ${wallYValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${wallYValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)} (HEIGHT)');
+      debugPrint('🧱 Wall Z range: ${wallZValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${wallZValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)} (DEPTH)');
+    }
+    
+    // DEBUG: Print door coordinate ranges for comparison
+    if (room.doors.isNotEmpty) {
+      final doorXValues = room.doors.map((d) => d.position.x).toList();
+      final doorYValues = room.doors.map((d) => d.position.y).toList();
+      final doorZValues = room.doors.map((d) => d.position.z).toList();
+      debugPrint('🚪 Door X range: ${doorXValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${doorXValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)}');
+      debugPrint('🚪 Door Y range: ${doorYValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${doorYValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)} (HEIGHT)');
+      debugPrint('🚪 Door Z range: ${doorZValues.reduce((a, b) => a < b ? a : b).toStringAsFixed(2)} to ${doorZValues.reduce((a, b) => a > b ? a : b).toStringAsFixed(2)} (DEPTH)');
+    }
 
-    // Use only floor polygon walls for room shape
+    // Use only floor polygon walls for room shape (outer boundary)
     final wallPoints = floorPolygonWalls.map((wall) => _toScreenCoordinates(wall.position, pointType: wall.type, metadata: wall.metadata)).toList();
     
     // Debug: Print room information
-    debugPrint('🏠 FloorPlanWidget: Drawing room $roomIndex with ${floorPolygonWalls.length} floor polygon walls, ${room.doors.length} doors, ${room.windows.length} windows');
+    debugPrint('🏠 FloorPlanWidget: Drawing room $roomIndex with ${floorPolygonWalls.length} floor polygon walls, ${room.doors.length} doors, ${room.windows.length} windows, ${room.openings.length} openings');
     debugPrint('🏠 FloorPlanWidget: Wall points: ${wallPoints.map((p) => '(${p.dx.toStringAsFixed(2)}, ${p.dy.toStringAsFixed(2)})').join(', ')}');
     
     // Calculate room bounds for debugging
@@ -336,8 +385,18 @@ class FloorPlanPainter extends CustomPainter {
     // Draw floor area with gradient
     _drawFloorArea(canvas, closedWallPoints, roomIndex);
 
-    // Draw walls with proper thickness and corners (using only floor polygon walls)
+    // Draw outer walls with proper thickness and corners (using floor polygon walls)
     _drawWallsWithThickness(canvas, closedWallPoints, floorPolygonWalls, room.openings);
+
+    // Draw interior/partition walls from the actual walls array
+    if (actualWalls.isNotEmpty) {
+      _drawInteriorWalls(canvas, actualWalls, room.openings, room.doors, room.windows);
+    }
+
+    // Draw openings (arches) with visual representation
+    if (room.openings.isNotEmpty) {
+      _drawOpenings(canvas, room.openings, floorPolygonWalls);
+    }
 
     // Draw doors and windows integrated with walls (using all walls for matching)
     _drawDoorsAndWindows(canvas, room);
@@ -556,6 +615,257 @@ class FloorPlanPainter extends CustomPainter {
     final closestPoint = lineStart + lineVector * clampedProjection;
     
     return (point - closestPoint).distance;
+  }
+
+  /// Draw interior/partition walls that are not part of the outer floor boundary
+  void _drawInteriorWalls(Canvas canvas, List<MeasurementPoint> interiorWalls, 
+      List<MeasurementPoint> openings, List<MeasurementPoint> doors, List<MeasurementPoint> windows) {
+    debugPrint('🧱 FloorPlanWidget: Drawing ${interiorWalls.length} interior/partition walls');
+    
+    // Paint for interior walls - slightly different from outer walls
+    final interiorWallPaint = Paint()
+      ..color = Colors.grey.shade700
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final interiorWallFillPaint = Paint()
+      ..color = Colors.grey.shade300
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    for (final wall in interiorWalls) {
+      // Skip walls that are doors or windows' parent walls (they have openings)
+      final hasDoorOpening = doors.any((door) => door.parentIdentifier == wall.id);
+      final hasWindowOpening = windows.any((window) => window.parentIdentifier == wall.id);
+      final hasOpening = openings.any((opening) => opening.parentIdentifier == wall.id);
+      
+      // Get wall dimensions and position
+      final wallWidth = wall.dimensions?['width'] ?? 2.0;
+      final wallPosition = _toScreenCoordinates(wall.position, pointType: wall.type, metadata: wall.metadata);
+      
+      // Calculate wall endpoints based on orientation from transform
+      final orientation = _extractWallOrientation(wall);
+      final halfLength = (wallWidth * _pixelsPerMeter * scale) / 2;
+      
+      final startOffset = Offset(
+        wallPosition.dx - halfLength * math.cos(orientation),
+        wallPosition.dy - halfLength * math.sin(orientation),
+      );
+      final endOffset = Offset(
+        wallPosition.dx + halfLength * math.cos(orientation),
+        wallPosition.dy + halfLength * math.sin(orientation),
+      );
+      
+      debugPrint('🧱 Interior wall ${wall.id.substring(0, 8)}: pos=(${wallPosition.dx.toStringAsFixed(1)}, ${wallPosition.dy.toStringAsFixed(1)}), width=${wallWidth.toStringAsFixed(2)}m, hasDoor=$hasDoorOpening, hasWindow=$hasWindowOpening, hasOpening=$hasOpening');
+      
+      if (hasDoorOpening || hasWindowOpening || hasOpening) {
+        // Draw wall with gaps for openings
+        _drawInteriorWallWithGaps(canvas, startOffset, endOffset, wall, doors, windows, openings, interiorWallFillPaint, interiorWallPaint);
+      } else {
+        // Draw full wall segment
+        canvas.drawLine(startOffset, endOffset, interiorWallFillPaint);
+        canvas.drawLine(startOffset, endOffset, interiorWallPaint);
+      }
+    }
+  }
+
+  /// Extract wall orientation angle from its metadata/transform
+  double _extractWallOrientation(MeasurementPoint wall) {
+    // Try to get orientation from transform matrix in metadata
+    if (wall.metadata != null && wall.metadata!.containsKey('transform')) {
+      final transform = wall.metadata!['transform'];
+      if (transform is List && transform.length >= 16) {
+        // Extract rotation from transform matrix (elements 0, 2 give forward direction)
+        final r0 = (transform[0] as num).toDouble();
+        final r2 = (transform[2] as num).toDouble();
+        // Negate angle to match the Y-axis negation in screen coordinates
+        return -math.atan2(r2, r0);
+      }
+    }
+    return 0.0;
+  }
+
+  /// Draw an interior wall with gaps for doors, windows, and openings
+  void _drawInteriorWallWithGaps(Canvas canvas, Offset start, Offset end, MeasurementPoint wall,
+      List<MeasurementPoint> doors, List<MeasurementPoint> windows, List<MeasurementPoint> openings,
+      Paint fillPaint, Paint outlinePaint) {
+    
+    final wallVector = end - start;
+    final wallLength = wallVector.distance;
+    if (wallLength < 1) return;
+    
+    final wallDirection = wallVector / wallLength;
+    
+    // Collect all gaps (doors, windows, openings on this wall)
+    List<Map<String, double>> gaps = [];
+    
+    // Find doors on this wall
+    for (final door in doors) {
+      if (door.parentIdentifier == wall.id) {
+        final doorScreen = _toScreenCoordinates(door.position, pointType: door.type, metadata: door.metadata);
+        final toFeature = doorScreen - start;
+        final projectionLength = toFeature.dx * wallDirection.dx + toFeature.dy * wallDirection.dy;
+        
+        final featureWidth = (door.dimensions?['width'] ?? 0.9) * _pixelsPerMeter * scale;
+        final halfWidth = featureWidth / 2;
+        
+        final gapStart = ((projectionLength - halfWidth) / wallLength).clamp(0.0, 1.0);
+        final gapEnd = ((projectionLength + halfWidth) / wallLength).clamp(0.0, 1.0);
+        gaps.add({'start': gapStart, 'end': gapEnd, 'type': 0.0}); // type 0 = door
+      }
+    }
+    
+    // Find windows on this wall
+    for (final window in windows) {
+      if (window.parentIdentifier == wall.id) {
+        final windowScreen = _toScreenCoordinates(window.position, pointType: window.type, metadata: window.metadata);
+        final toFeature = windowScreen - start;
+        final projectionLength = toFeature.dx * wallDirection.dx + toFeature.dy * wallDirection.dy;
+        
+        final featureWidth = (window.dimensions?['width'] ?? 1.0) * _pixelsPerMeter * scale;
+        final halfWidth = featureWidth / 2;
+        
+        final gapStart = ((projectionLength - halfWidth) / wallLength).clamp(0.0, 1.0);
+        final gapEnd = ((projectionLength + halfWidth) / wallLength).clamp(0.0, 1.0);
+        gaps.add({'start': gapStart, 'end': gapEnd, 'type': 1.0}); // type 1 = window
+      }
+    }
+    
+    // Find openings on this wall
+    for (final opening in openings) {
+      if (opening.parentIdentifier == wall.id) {
+        final openingScreen = _toScreenCoordinates(opening.position, pointType: opening.type, metadata: opening.metadata);
+        final toFeature = openingScreen - start;
+        final projectionLength = toFeature.dx * wallDirection.dx + toFeature.dy * wallDirection.dy;
+        
+        final featureWidth = (opening.dimensions?['width'] ?? 1.2) * _pixelsPerMeter * scale;
+        final halfWidth = featureWidth / 2;
+        
+        final gapStart = ((projectionLength - halfWidth) / wallLength).clamp(0.0, 1.0);
+        final gapEnd = ((projectionLength + halfWidth) / wallLength).clamp(0.0, 1.0);
+        gaps.add({'start': gapStart, 'end': gapEnd, 'type': 2.0}); // type 2 = opening/arch
+      }
+    }
+    
+    // Sort and merge gaps
+    gaps.sort((a, b) => a['start']!.compareTo(b['start']!));
+    final mergedGaps = _mergeOverlappingGaps(gaps);
+    
+    // Draw wall segments between gaps
+    double currentPos = 0.0;
+    for (final gap in mergedGaps) {
+      final gapStart = gap['start']!;
+      final gapEnd = gap['end']!;
+      
+      if (currentPos < gapStart) {
+        final segmentStart = start + wallVector * currentPos;
+        final segmentEnd = start + wallVector * gapStart;
+        canvas.drawLine(segmentStart, segmentEnd, fillPaint);
+        canvas.drawLine(segmentStart, segmentEnd, outlinePaint);
+      }
+      currentPos = gapEnd;
+    }
+    
+    // Draw final segment
+    if (currentPos < 1.0) {
+      final segmentStart = start + wallVector * currentPos;
+      canvas.drawLine(segmentStart, end, fillPaint);
+      canvas.drawLine(segmentStart, end, outlinePaint);
+    }
+  }
+
+  /// Draw openings (arches/passageways) with visual representation
+  void _drawOpenings(Canvas canvas, List<MeasurementPoint> openings, List<MeasurementPoint> floorPolygonWalls) {
+    debugPrint('🚪 FloorPlanWidget: Drawing ${openings.length} openings (arches)');
+    
+    for (final opening in openings) {
+      final openingPosition = _toScreenCoordinates(opening.position, pointType: opening.type, metadata: opening.metadata);
+      final openingWidth = (opening.dimensions?['width'] ?? 1.2) * _pixelsPerMeter * scale;
+      
+      // Determine opening orientation
+      double openingAngle = 0.0;
+      if (opening.metadata != null && opening.metadata!.containsKey('transform')) {
+        final transform = opening.metadata!['transform'];
+        if (transform is List && transform.length >= 16) {
+          final r0 = (transform[0] as num).toDouble();
+          final r2 = (transform[2] as num).toDouble();
+          // Negate angle to match the Y-axis negation in screen coordinates
+          openingAngle = -math.atan2(r2, r0);
+        }
+      }
+      
+      debugPrint('🚪 Opening ${opening.label}: pos=(${openingPosition.dx.toStringAsFixed(1)}, ${openingPosition.dy.toStringAsFixed(1)}), width=${(opening.dimensions?['width'] ?? 1.2).toStringAsFixed(2)}m');
+      
+      // Draw opening as a dashed line with arch indicators
+      _drawOpeningSymbol(canvas, openingPosition, openingWidth, openingAngle, opening);
+    }
+  }
+
+  /// Draw an opening/arch symbol
+  void _drawOpeningSymbol(Canvas canvas, Offset position, double width, double angle, MeasurementPoint opening) {
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.rotate(angle + math.pi / 2); // Rotate to align with wall
+    
+    final halfWidth = width / 2;
+    final thickness = 4.0 * scale;
+    
+    // Draw dashed opening indicator (Polycam-style arch representation)
+    final openingPaint = Paint()
+      ..color = Colors.orange.shade700
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 * scale
+      ..strokeCap = StrokeCap.round;
+    
+    // Draw two short lines at the edges to indicate opening
+    final edgeLength = 8.0 * scale;
+    
+    // Left edge
+    canvas.drawLine(
+      Offset(-halfWidth, -thickness),
+      Offset(-halfWidth + edgeLength, -thickness),
+      openingPaint,
+    );
+    canvas.drawLine(
+      Offset(-halfWidth, thickness),
+      Offset(-halfWidth + edgeLength, thickness),
+      openingPaint,
+    );
+    
+    // Right edge
+    canvas.drawLine(
+      Offset(halfWidth - edgeLength, -thickness),
+      Offset(halfWidth, -thickness),
+      openingPaint,
+    );
+    canvas.drawLine(
+      Offset(halfWidth - edgeLength, thickness),
+      Offset(halfWidth, thickness),
+      openingPaint,
+    );
+    
+    // Draw arch curve at top (optional decorative element)
+    final archPaint = Paint()
+      ..color = Colors.orange.shade600
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5 * scale;
+    
+    final archPath = Path();
+    archPath.moveTo(-halfWidth, 0);
+    archPath.quadraticBezierTo(0, -12 * scale, halfWidth, 0);
+    canvas.drawPath(archPath, archPaint);
+    
+    canvas.restore();
+    
+    // Draw label for opening
+    if (showLabels && opening.label != null) {
+      final labelText = opening.label!.replaceAll(RegExp(r'\(wall-positioned\)'), '').trim();
+      _drawLabel(canvas, position + Offset(0, 15 * scale), labelText, Colors.orange.shade800);
+    }
   }
 
   void _drawDoorsAndWindows(Canvas canvas, Room room) {
@@ -1169,9 +1479,10 @@ class FloorPlanPainter extends CustomPainter {
   /// Transform ALL coordinates to a common 2D floor plan system
   Offset _toFloorPlanCoordinates(Vector3 worldPosition) {
     // Convert ARKit/RoomPlan coordinates to 2D floor plan
+    // Negate Z to fix mirror effect (ARKit Y-up vs Flutter Y-down)
     return Offset(
       worldPosition.x * _pixelsPerMeter,
-      worldPosition.z * _pixelsPerMeter, // Use Z for Y in 2D
+      -worldPosition.z * _pixelsPerMeter, // Negated Z for Y in 2D to fix mirror
     );
   }
 
@@ -1716,9 +2027,10 @@ class FloorPlanPainter extends CustomPainter {
     debugPrint('   🎯 Final door position on floor segment: (${finalX.toStringAsFixed(2)}, ${finalY.toStringAsFixed(2)})');
     
     // Convert to screen coordinates using consistent coordinate system
+    // Apply Y negation to match the global coordinate fix (ARKit Y-up vs Flutter Y-down)
     final doorPosition = Offset(
       finalX * _pixelsPerMeter * scale,
-      finalY * _pixelsPerMeter * scale,
+      -finalY * _pixelsPerMeter * scale,  // Negated to fix mirror
     );
     
     debugPrint('   🎯 Final screen position: (${doorPosition.dx.toStringAsFixed(2)}, ${doorPosition.dy.toStringAsFixed(2)})');
@@ -1756,7 +2068,8 @@ class FloorPlanPainter extends CustomPainter {
       final transform = door.metadata!['transform'] as List;
       if (transform.length >= 16) {
         // Extract rotation from transform matrix
-        return math.atan2(transform[8], transform[0]); // Simplified
+        // Negate angle to match the Y-axis negation in screen coordinates
+        return -math.atan2(transform[8] as num, transform[0] as num).toDouble();
       }
     }
     
@@ -1765,7 +2078,8 @@ class FloorPlanPainter extends CustomPainter {
       final orientation = door.metadata!['orientation'] as Map<String, dynamic>;
       final angleDegrees = orientation['angleDegrees'] as double?;
       if (angleDegrees != null) {
-        return angleDegrees * math.pi / 180; // Convert to radians
+        // Negate angle to match the Y-axis negation in screen coordinates
+        return -angleDegrees * math.pi / 180; // Convert to radians and negate
       }
     }
     
@@ -2738,10 +3052,11 @@ class FloorPlanPainter extends CustomPainter {
       if (adjustedDistance < minDistance) {
         minDistance = adjustedDistance;
         // Convert projected screen position back to 3D coordinates
+        // Negate Y to reverse the screen coordinate transformation
         bestPosition = Vector3(
           projectedScreenPosition.dx / (_pixelsPerMeter * scale),
           0.0,
-          projectedScreenPosition.dy / (_pixelsPerMeter * scale),
+          -projectedScreenPosition.dy / (_pixelsPerMeter * scale),  // Negated to reverse mirror fix
         );
         bestWallIndex = i;
       }
@@ -2779,11 +3094,12 @@ class FloorPlanPainter extends CustomPainter {
           // Check if this projection is closer to the original door position
           final projectedDistance = (doorScreen - projectedScreenPosition).distance;
           if (projectedDistance < minDistance) {
+            // Negate Y to reverse the screen coordinate transformation
             bestPosition = Vector3(
-          projectedScreenPosition.dx / (_pixelsPerMeter * scale),
-          0.0,
-          projectedScreenPosition.dy / (_pixelsPerMeter * scale),
-        );
+              projectedScreenPosition.dx / (_pixelsPerMeter * scale),
+              0.0,
+              -projectedScreenPosition.dy / (_pixelsPerMeter * scale),  // Negated to reverse mirror fix
+            );
             minDistance = projectedDistance;
             debugPrint('🚪 FloorPlanWidget: ✅ Using alternative position: (${bestPosition.x.toStringAsFixed(2)}, ${bestPosition.z.toStringAsFixed(2)}) - distance: ${projectedDistance.toStringAsFixed(2)}px');
           }
@@ -3131,8 +3447,10 @@ class FloorPlanPainter extends CustomPainter {
 
   Offset _toScreenCoordinates(Vector3 position3D, {MeasurementType? pointType, Map<String, dynamic>? metadata}) {
     // Handle different coordinate systems
-    // For AR/3D data, X is typically horizontal, Z is depth (forward/backward)
-    // For 2D floor plan, we want X as horizontal, Z as vertical (up/down)
+    // Apple RoomPlan uses Y-up coordinate system:
+    // - X = right/left (horizontal)
+    // - Y = up/down (height)
+    // - Z = forward/backward (depth)
     
     // Check if coordinates are reasonable (not NaN or infinite)
     if (!position3D.x.isFinite || !position3D.y.isFinite || !position3D.z.isFinite) {
@@ -3140,36 +3458,54 @@ class FloorPlanPainter extends CustomPainter {
       return Offset.zero;
     }
     
-    // Apply coordinate transformation for RoomPlan data
-    // For doors and windows from JSON transform matrix: X = horizontal, Z = depth
-    // For floor polygon corners: X = horizontal, Y = depth (different coordinate system)
+    // UNIFIED COORDINATE SYSTEM for RoomPlan data:
+    // 
+    // Apple RoomPlan uses Y-up coordinate system for ALL elements:
+    // - Floor polygon corners: [X, height≈0, Z] where X and Z define 2D floor shape
+    // - Wall/Door/Window transforms: [X, height, Z] from transform matrix
+    //
+    // For 2D floor plan (top-down view): screenX = X, screenY = Z
+    // We use X and Z for all elements since Y is height (vertical axis)
     
-    // Better detection: check point type and metadata
-    final isDoorOrWindow = pointType == MeasurementType.door || pointType == MeasurementType.window;
     final isFloorPolygon = metadata?['source'] == 'floor_polygon';
     
     double transformedX, transformedY;
     
-    if (isDoorOrWindow) {
-      // For doors and windows: use X and Z coordinates
-      transformedX = position3D.x;
-      transformedY = position3D.z; // Use Z for 2D Y
-      debugPrint('🏠 FloorPlanWidget: Door/Window coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
-    } else if (isFloorPolygon) {
-      // For floor polygon corners: use X and Y coordinates
-      transformedX = position3D.x;
-      transformedY = position3D.y; // Use Y for 2D Y
-      debugPrint('🏠 FloorPlanWidget: Floor polygon coordinates - X: ${transformedX.toStringAsFixed(2)}, Y: ${transformedY.toStringAsFixed(2)}');
+    // IMPORTANT: Check if floor polygon Y values are near zero (indicating Y-up system)
+    // or if they have a range (indicating they represent depth)
+    if (isFloorPolygon) {
+      // Floor polygon corners in Apple RoomPlan:
+      // The polygonCorners are 2D floor coordinates projected to 3D
+      // Check if Z is near zero (standard Y-up) or Y is near zero
+      final yNearZero = position3D.y.abs() < 0.5; // Y is height, should be ~0 for floor
+      final zNearZero = position3D.z.abs() < 0.5; // Z would be near 0 if Z-up system
+      
+      if (yNearZero && !zNearZero) {
+        // Standard Y-up system: Y≈0 (floor level), X and Z define floor shape
+        transformedX = position3D.x;
+        transformedY = position3D.z;
+      } else if (zNearZero && !yNearZero) {
+        // Alternative format: Z≈0, X and Y define floor shape
+        transformedX = position3D.x;
+        transformedY = position3D.y;
+      } else {
+        // Default: use X and Z (standard Y-up assumption)
+        transformedX = position3D.x;
+        transformedY = position3D.z;
+      }
     } else {
-      // Default: use X and Z coordinates (most common for AR data)
+      // All 3D transforms (walls, doors, windows, openings): 
+      // Y is height, Z is depth - use X and Z for 2D
       transformedX = position3D.x;
       transformedY = position3D.z;
-      debugPrint('🏠 FloorPlanWidget: Default coordinates - X: ${transformedX.toStringAsFixed(2)}, Z: ${transformedY.toStringAsFixed(2)}');
     }
     
     // Convert to screen coordinates with better scaling
+    // IMPORTANT: Negate Y to fix mirror effect
+    // ARKit/RoomPlan: positive Z is forward, Flutter canvas: positive Y is down
+    // This negation aligns the 2D floor plan with the 3D model orientation
     final screenX = transformedX * _pixelsPerMeter * scale;
-    final screenY = transformedY * _pixelsPerMeter * scale;
+    final screenY = -transformedY * _pixelsPerMeter * scale;  // Negated to fix mirror
     
     return Offset(screenX, screenY);
   }

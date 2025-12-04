@@ -456,6 +456,19 @@ class RoomPlanService {
             final corners = floor['polygonCorners'] as List;
             debugPrint('🏠 RoomPlan: Floor $floorIndex has ${corners.length} polygon corners');
             
+            // CRITICAL: Extract floor transform matrix for LOCAL→WORLD conversion
+            List<dynamic>? floorTransform;
+            if (floor.containsKey('transform') && floor['transform'] is List) {
+              floorTransform = floor['transform'] as List;
+              if (floorTransform.length >= 16) {
+                debugPrint('🏠 RoomPlan: Floor $floorIndex has transform matrix');
+                debugPrint('🏠 RoomPlan: Transform[0,2]: ${floorTransform[0]}, ${floorTransform[2]} (rotation)');
+                debugPrint('🏠 RoomPlan: Transform[12-14]: ${floorTransform[12]}, ${floorTransform[13]}, ${floorTransform[14]} (position)');
+              }
+            } else {
+              debugPrint('🏠 RoomPlan: ⚠️ Floor $floorIndex has NO transform matrix!');
+            }
+            
             // Convert polygon corners to wall points (room boundary)
             for (int cornerIndex = 0; cornerIndex < corners.length; cornerIndex++) {
               final corner = corners[cornerIndex] as List;
@@ -466,15 +479,21 @@ class RoomPlanService {
                   _extractDoubleFromList(corner, 2) ?? 0.0,
                 );
                 
-                debugPrint('🏠 RoomPlan: Floor corner $cornerIndex: (${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
+                debugPrint('🏠 RoomPlan: Floor corner $cornerIndex: LOCAL(${position.x.toStringAsFixed(2)}, ${position.y.toStringAsFixed(2)}, ${position.z.toStringAsFixed(2)})');
                 
+                // Store floor transform with each corner for LOCAL→WORLD conversion
                 measurements.add(MeasurementPoint(
                   id: 'floor_corner_${floorIndex}_$cornerIndex',
                   position: position,
                   timestamp: DateTime.now(),
                   type: MeasurementType.wall,
                   label: 'Floor Corner ${cornerIndex + 1}',
-                  metadata: {'source': 'floor_polygon', 'floor_index': floorIndex, 'priority': 'high'},
+                  metadata: {
+                    'source': 'floor_polygon',
+                    'floor_index': floorIndex,
+                    'priority': 'high',
+                    'floorTransform': floorTransform,  // ← CRITICAL: Store for converter!
+                  },
                 ));
               }
             }

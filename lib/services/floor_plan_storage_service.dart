@@ -17,39 +17,164 @@ class FloorPlanStorageService {
     String? jsonSourcePath,
     String? usdzSourcePath,
   }) async {
+    debugPrint('💾 PersistAssets: Starting for plan $planId');
+    debugPrint('💾 PersistAssets: JSON source: "$jsonSourcePath"');
+    debugPrint('💾 PersistAssets: USDZ source: "$usdzSourcePath"');
+    
     final docsDir = await getApplicationDocumentsDirectory();
     final docsPath = docsDir.path;
     final planDir = Directory('$docsPath/floor_plans/$planId');
     await planDir.create(recursive: true);
+    
+    debugPrint('💾 PersistAssets: Plan directory: ${planDir.path}');
 
     String? jsonRelative;
     String? usdzRelative;
 
     if (jsonSourcePath != null && jsonSourcePath.isNotEmpty) {
       final resolvedJson = await _resolveStoredPath(jsonSourcePath);
+      debugPrint('💾 PersistAssets: Resolved JSON: "$resolvedJson"');
       if (resolvedJson != null) {
         final jsonSourceFile = File(resolvedJson);
-        if (await jsonSourceFile.exists()) {
+        final jsonExists = await jsonSourceFile.exists();
+        debugPrint('💾 PersistAssets: JSON file exists: $jsonExists');
+        if (jsonExists) {
           final jsonDest = File('${planDir.path}/floorplan.json');
           await jsonSourceFile.copy(jsonDest.path);
           jsonRelative = _relativePathFromDocuments(docsPath, jsonDest.path);
+          debugPrint('💾 PersistAssets: ✅ JSON copied to: $jsonRelative');
         }
       }
+    } else {
+      debugPrint('💾 PersistAssets: ⚠️ JSON source path is null/empty');
     }
 
     if (usdzSourcePath != null && usdzSourcePath.isNotEmpty) {
       final resolvedUsdz = await _resolveStoredPath(usdzSourcePath);
+      debugPrint('💾 PersistAssets: Resolved USDZ: "$resolvedUsdz"');
       if (resolvedUsdz != null) {
         final usdzSourceFile = File(resolvedUsdz);
-        if (await usdzSourceFile.exists()) {
+        final usdzExists = await usdzSourceFile.exists();
+        debugPrint('💾 PersistAssets: USDZ file exists: $usdzExists');
+        if (usdzExists) {
           final usdzDest = File('${planDir.path}/model.usdz');
           await usdzSourceFile.copy(usdzDest.path);
           usdzRelative = _relativePathFromDocuments(docsPath, usdzDest.path);
+          debugPrint('💾 PersistAssets: ✅ USDZ copied to: $usdzRelative');
+        } else {
+          debugPrint('💾 PersistAssets: ❌ USDZ source file does NOT exist!');
+        }
+      } else {
+        debugPrint('💾 PersistAssets: ❌ Could not resolve USDZ path');
+      }
+    } else {
+      debugPrint('💾 PersistAssets: ⚠️ USDZ source path is null/empty - searching for USDZ...');
+      
+      // Try to find USDZ file near the JSON file
+      if (jsonSourcePath != null && jsonSourcePath.isNotEmpty) {
+        final foundUsdz = await _searchForUsdzFile(jsonSourcePath, planDir.path);
+        if (foundUsdz != null) {
+          usdzRelative = _relativePathFromDocuments(docsPath, foundUsdz);
+          debugPrint('💾 PersistAssets: ✅ Found and copied USDZ: $usdzRelative');
         }
       }
     }
+    
+    debugPrint('💾 PersistAssets: Final JSON path: "$jsonRelative"');
+    debugPrint('💾 PersistAssets: Final USDZ path: "$usdzRelative"');
 
     return (jsonPath: jsonRelative, usdzPath: usdzRelative);
+  }
+  
+  /// Search for USDZ file when source path is not provided
+  static Future<String?> _searchForUsdzFile(String jsonSourcePath, String destDir) async {
+    try {
+      final resolvedJson = await _resolveStoredPath(jsonSourcePath);
+      if (resolvedJson == null) return null;
+      
+      final jsonFile = File(resolvedJson);
+      if (!await jsonFile.exists()) return null;
+      
+      final jsonDir = jsonFile.parent;
+      final jsonFileName = jsonFile.path.split('/').last;
+      
+      // Extract timestamp from JSON filename (e.g., room_scan_1764786312987.json)
+      final timestampMatch = RegExp(r'(\d{10,})').firstMatch(jsonFileName);
+      final timestamp = timestampMatch?.group(1);
+      debugPrint('💾 SearchUSDZ: Looking for USDZ, JSON timestamp: $timestamp');
+      
+      // Look for USDZ files in same directory as JSON
+      final files = await jsonDir.list().toList();
+      for (final entity in files) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+          debugPrint('💾 SearchUSDZ: Found USDZ in same dir: ${entity.path}');
+          final usdzDest = File('$destDir/model.usdz');
+          await entity.copy(usdzDest.path);
+          return usdzDest.path;
+        }
+      }
+      
+      // Check parent directory
+      final parentFiles = await jsonDir.parent.list().toList();
+      for (final entity in parentFiles) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+          debugPrint('💾 SearchUSDZ: Found USDZ in parent: ${entity.path}');
+          final usdzDest = File('$destDir/model.usdz');
+          await entity.copy(usdzDest.path);
+          return usdzDest.path;
+        }
+      }
+      
+      // Check RoomDataScans folder
+      final docsDir = await getApplicationDocumentsDirectory();
+      final roomDataDir = Directory('${docsDir.path}/RoomDataScans');
+      if (await roomDataDir.exists()) {
+        final roomFiles = await roomDataDir.list().toList();
+        debugPrint('💾 SearchUSDZ: Checking RoomDataScans (${roomFiles.length} files)');
+        
+        // First try to find USDZ with matching timestamp
+        if (timestamp != null) {
+          for (final entity in roomFiles) {
+            if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+              if (entity.path.contains(timestamp)) {
+                debugPrint('💾 SearchUSDZ: Found matching USDZ: ${entity.path}');
+                final usdzDest = File('$destDir/model.usdz');
+                await entity.copy(usdzDest.path);
+                return usdzDest.path;
+              }
+            }
+          }
+        }
+        
+        // Get all USDZ files sorted by modification time (newest first)
+        final usdzFiles = <File>[];
+        for (final entity in roomFiles) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            usdzFiles.add(entity);
+          }
+        }
+        
+        if (usdzFiles.isNotEmpty) {
+          // Sort by modification time, newest first
+          usdzFiles.sort((a, b) {
+            final aStat = a.statSync();
+            final bStat = b.statSync();
+            return bStat.modified.compareTo(aStat.modified);
+          });
+          
+          debugPrint('💾 SearchUSDZ: Using newest USDZ: ${usdzFiles.first.path}');
+          final usdzDest = File('$destDir/model.usdz');
+          await usdzFiles.first.copy(usdzDest.path);
+          return usdzDest.path;
+        }
+      }
+      
+      debugPrint('💾 SearchUSDZ: No USDZ file found anywhere');
+      return null;
+    } catch (e) {
+      debugPrint('💾 SearchUSDZ: Error: $e');
+      return null;
+    }
   }
 
   static String _relativePathFromDocuments(String documentsPath, String absolutePath) {
@@ -71,7 +196,16 @@ class FloorPlanStorageService {
     final docsDir = await getApplicationDocumentsDirectory();
     final docsPath = docsDir.path;
 
-    Future<String?> searchByFileName(String fileName) async {
+    // IMPORTANT: Do NOT search by filename alone for model.usdz files
+    // as this can return a file from a DIFFERENT floor plan!
+    // Only use searchByFileName for unique files like JSON with timestamps
+    Future<String?> searchByFileName(String fileName, {bool allowModelUsdz = false}) async {
+      // Never search generically for model.usdz - it exists in multiple folders!
+      if (fileName == 'model.usdz' && !allowModelUsdz) {
+        debugPrint('💾 ResolveStoredPath: ⚠️ NOT searching for generic model.usdz - would return wrong file!');
+        return null;
+      }
+      
       final searchDirs = [
         Directory('$docsPath/floor_plans'),
         Directory('$docsPath/RoomDataScans'),
@@ -105,22 +239,38 @@ class FloorPlanStorageService {
       }
 
       final fileName = storedPath.split('/').last;
-      final resolved = await searchByFileName(fileName);
-      if (resolved != null) {
-        return resolved;
+      // Don't search for model.usdz by filename - it's not unique!
+      if (fileName != 'model.usdz') {
+        final resolved = await searchByFileName(fileName);
+        if (resolved != null) {
+          return resolved;
+        }
       }
 
-      return storedPath;
+      // For model.usdz, return null if the exact path doesn't exist
+      // This prevents returning a DIFFERENT plan's model!
+      debugPrint('💾 ResolveStoredPath: ❌ File not found: $storedPath');
+      return null;
     }
 
+    // Relative path - try to make it absolute
     final absoluteCandidate = '$docsPath/$storedPath';
     if (await File(absoluteCandidate).exists()) {
       return absoluteCandidate;
     }
 
     final fileName = storedPath.split('/').last;
-    final resolved = await searchByFileName(fileName);
-    return resolved ?? absoluteCandidate;
+    // Don't search for model.usdz by filename - it's not unique!
+    if (fileName != 'model.usdz') {
+      final resolved = await searchByFileName(fileName);
+      if (resolved != null) {
+        return resolved;
+      }
+    }
+    
+    // Return null if path doesn't exist, don't return a wrong file!
+    debugPrint('💾 ResolveStoredPath: ❌ File not found: $storedPath (absolute: $absoluteCandidate)');
+    return null;
   }
 
   static Future<String?> resolveStoredPath(String? storedPath) => _resolveStoredPath(storedPath);
@@ -200,10 +350,25 @@ class FloorPlanStorageService {
   }
 
   /// Load a floor plan from iPad JSON file path (regenerates from original data)
-  static Future<FloorPlan?> loadFloorPlanFromJsonPath(String jsonFilePath) async {
+  /// [originalId] - If provided, preserves the original floor plan ID (important for USDZ lookup!)
+  /// [originalName] - If provided, preserves the original floor plan name
+  /// [originalCreatedAt] - If provided, preserves the original creation date
+  /// [originalSource] - If provided, preserves the original source
+  /// [usdzFilePath] - If provided, stores the USDZ path in metadata for lookup
+  static Future<FloorPlan?> loadFloorPlanFromJsonPath(
+    String jsonFilePath, {
+    String? originalId,
+    String? originalName,
+    DateTime? originalCreatedAt,
+    FloorPlanSource? originalSource,
+    String? usdzFilePath,
+  }) async {
     try {
       debugPrint('💾 FloorPlanStorage: ===== LOADING FROM IPAD JSON FILE PATH =====');
       debugPrint('💾 FloorPlanStorage: Original JSON file path: $jsonFilePath');
+      debugPrint('💾 FloorPlanStorage: Original ID provided: $originalId');
+      debugPrint('💾 FloorPlanStorage: Original Name provided: $originalName');
+      debugPrint('💾 FloorPlanStorage: USDZ path provided: $usdzFilePath');
       
       final resolvedPath = await _resolveStoredPath(jsonFilePath) ?? jsonFilePath;
       
@@ -235,25 +400,35 @@ class FloorPlanStorageService {
       final windowCount = measurements.where((m) => m.type == MeasurementType.window).length;
       debugPrint('💾 FloorPlanStorage: Found $doorCount doors and $windowCount windows in JSON');
       
+      // Use original ID if provided, otherwise generate new one
+      final floorPlanId = originalId ?? 'regenerated_${DateTime.now().millisecondsSinceEpoch}';
+      final floorPlanName = originalName ?? 'Regenerated Floor Plan ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}';
+      final createdAt = originalCreatedAt ?? DateTime.now();
+      final source = originalSource ?? FloorPlanSource.lidar;
+      
+      debugPrint('💾 FloorPlanStorage: Using ID: $floorPlanId');
+      debugPrint('💾 FloorPlanStorage: Using Name: $floorPlanName');
+      
       // Create room from measurements using RoomReconstructionService
       final room = RoomReconstructionService.reconstructRoom(
-        'regenerated_room_${DateTime.now().millisecondsSinceEpoch}',
+        'room_$floorPlanId',
         'Regenerated Room',
         measurements,
       );
       debugPrint('💾 FloorPlanStorage: Reconstructed room successfully');
       
-      // Create floor plan with processed data
+      // Create floor plan with processed data - PRESERVE ORIGINAL ID!
       final floorPlan = FloorPlan(
-        id: 'regenerated_${DateTime.now().millisecondsSinceEpoch}',
-        name: 'Regenerated Floor Plan ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+        id: floorPlanId,  // ← Use original ID so USDZ lookup works!
+        name: floorPlanName,
         rooms: [room],
         totalArea: room.area,
-        createdAt: DateTime.now(),
+        createdAt: createdAt,
         updatedAt: DateTime.now(),
-        source: FloorPlanSource.lidar,
+        source: source,
         metadata: {
           'jsonFilePath': jsonFilePath,
+          'usdzFilePath': usdzFilePath ?? '',  // ← Store USDZ path in metadata!
           'regeneratedFromJson': true,
           'originalDoorCount': doorCount,
           'originalWindowCount': windowCount,
@@ -261,6 +436,7 @@ class FloorPlanStorageService {
       );
       
       debugPrint('💾 FloorPlanStorage: ✅ Floor plan regenerated successfully from iPad JSON');
+      debugPrint('💾 FloorPlanStorage: Final ID: ${floorPlan.id}');
       debugPrint('💾 FloorPlanStorage: Final: 1 room, ${floorPlan.doorCount} doors, ${floorPlan.windowCount} windows');
       debugPrint('💾 FloorPlanStorage: ===== END IPAD JSON FILE PATH LOADING =====');
       return floorPlan;

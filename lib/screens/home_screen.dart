@@ -1016,12 +1016,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _addDebugLog('🔄 Floor Plan ID: $floorPlanId');
       _addDebugLog('🔄 Floor Plan Name: ${recentPlan.name}');
       _addDebugLog('🔄 JSON File Path: $jsonFilePath');
+      _addDebugLog('🔄 USDZ File Path: ${recentPlan.usdzFilePath}');
       _addDebugLog('🔄 Source: ${recentPlan.source}');
       _addDebugLog('🔄 Created: ${recentPlan.createdAt}');
       _addDebugLog('🔄 Processing JSON with current algorithms...');
       
       // Always process JSON with current algorithms (no cached version)
-      floorPlan = await FloorPlanStorageService.loadFloorPlanFromJsonPath(jsonFilePath);
+      // IMPORTANT: Pass original ID so USDZ path lookup works correctly!
+      floorPlan = await FloorPlanStorageService.loadFloorPlanFromJsonPath(
+        jsonFilePath,
+        originalId: recentPlan.id,  // ← Preserve original ID for USDZ lookup
+        originalName: recentPlan.name,
+        originalCreatedAt: recentPlan.createdAt,
+        originalSource: recentPlan.source,
+        usdzFilePath: recentPlan.usdzFilePath,  // ← Pass USDZ path to metadata
+      );
 
       // Hide loading indicator
       if (mounted) {
