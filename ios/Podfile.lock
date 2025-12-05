@@ -7,6 +7,9 @@ PODS:
   - Flutter (1.0.0)
   - flutter_roomplan (0.0.4):
     - Flutter
+  - gal (1.0.0):
+    - Flutter
+    - FlutterMacOS
   - GLTFSceneKit (0.3.0)
   - image_picker_ios (0.0.1):
     - Flutter
@@ -37,6 +40,7 @@ DEPENDENCIES:
   - camera_avfoundation (from `.symlinks/plugins/camera_avfoundation/ios`)
   - Flutter (from `Flutter`)
   - flutter_roomplan (from `.symlinks/plugins/flutter_roomplan/ios`)
+  - gal (from `.symlinks/plugins/gal/darwin`)
   - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
   - open_filex (from `.symlinks/plugins/open_filex/ios`)
   - path_provider_foundation (from `.symlinks/plugins/path_provider_foundation/darwin`)
@@ -62,6 +66,8 @@ EXTERNAL SOURCES:
     :path: Flutter
   flutter_roomplan:
     :path: ".symlinks/plugins/flutter_roomplan/ios"
+  gal:
+    :path: ".symlinks/plugins/gal/darwin"
   image_picker_ios:
     :path: ".symlinks/plugins/image_picker_ios/ios"
   open_filex:
@@ -86,6 +92,7 @@ SPEC CHECKSUMS:
   camera_avfoundation: 281867ff09f1da66f031a184ecfbc6f2e625c9f5
   Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
   flutter_roomplan: a0df08e00ddc20fda094f6480163255a13bbd3bc
+  gal: 6a522c75909f1244732d4596d11d6a2f86ff37a5
   GLTFSceneKit: d1b437c514ba2aed5555afb0fddd64e030612d57
   image_picker_ios: c560581cceedb403a6ff17f2f816d7fea1421fc1
   open_filex: 6e26e659846ec990262224a12ef1c528bb4edbe4

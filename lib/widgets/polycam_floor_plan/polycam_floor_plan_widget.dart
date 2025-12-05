@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'floor_plan_data.dart';
 import 'floor_plan_painter.dart';
 import 'floor_plan_theme.dart';
+import '../../utils/unit_converter.dart';
 
 /// Production-ready Polycam-style 2D Floor Plan Widget
 /// 
@@ -67,6 +68,15 @@ class PolycamFloorPlanWidget extends StatefulWidget {
   /// Rotation angle in degrees (0, 90, 180, 270)
   /// Use this to align the floor plan with the 3D model orientation
   final double rotationDegrees;
+  
+  /// Measurement unit for displaying measurements
+  final MeasurementUnit measurementUnit;
+  
+  /// Whether to show zoom controls
+  final bool showZoomControls;
+  
+  /// Whether to show scale indicator
+  final bool showScaleIndicator;
 
   const PolycamFloorPlanWidget({
     super.key,
@@ -87,6 +97,9 @@ class PolycamFloorPlanWidget extends StatefulWidget {
     this.backgroundColor,
     this.padding = const EdgeInsets.all(16),
     this.rotationDegrees = 0,
+    this.measurementUnit = MeasurementUnit.metric,
+    this.showZoomControls = true,
+    this.showScaleIndicator = true,
   });
 
   @override
@@ -151,17 +164,8 @@ class _PolycamFloorPlanWidgetState extends State<PolycamFloorPlanWidget>
                   : null,
               onDoubleTap: widget.enableZoom ? _onDoubleTap : null,
               onTapUp: _onTapUp,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: widget.theme.floorColor.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: widget.theme.floorBorderColor,
-                      width: 1,
-                    ),
-                  ),
+              child: Container(
+                  color: widget.theme.floorColor.withOpacity(0.3),
                   child: Stack(
                     children: [
                       // Floor plan canvas
@@ -178,27 +182,29 @@ class _PolycamFloorPlanWidgetState extends State<PolycamFloorPlanWidget>
                             selectedRoomId: widget.selectedRoomId,
                             selectedFeatureId: widget.selectedFeatureId,
                             rotationDegrees: widget.rotationDegrees,
+                            measurementUnit: widget.measurementUnit,
                           ),
                           size: Size(constraints.maxWidth, constraints.maxHeight),
                         ),
                       ),
 
                       // Zoom controls overlay
-                      Positioned(
-                        right: 12,
-                        bottom: 12,
-                        child: _buildZoomControls(),
-                      ),
+                      if (widget.showZoomControls)
+                        Positioned(
+                          right: 12,
+                          bottom: 12,
+                          child: _buildZoomControls(),
+                        ),
 
                       // Scale indicator
-                      Positioned(
-                        left: 12,
-                        bottom: 12,
-                        child: _buildScaleIndicator(),
-                      ),
+                      if (widget.showScaleIndicator)
+                        Positioned(
+                          left: 12,
+                          bottom: 12,
+                          child: _buildScaleIndicator(),
+                        ),
                     ],
                   ),
-                ),
               ),
             );
           },

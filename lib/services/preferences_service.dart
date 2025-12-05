@@ -12,14 +12,14 @@ class PreferencesService {
     _prefs = await SharedPreferences.getInstance();
   }
   
-  /// Get current measurement unit (default: imperial/feet)
+  /// Get current measurement unit (default: metric/meters)
   static Future<MeasurementUnit> getMeasurementUnit() async {
     await _ensureInitialized();
     final value = _prefs!.getString(_keyMeasurementUnit);
     
     if (value == null) {
-      // Default to imperial (feet/inches)
-      return MeasurementUnit.imperial;
+      // Default to metric (meters)
+      return MeasurementUnit.metric;
     }
     
     return value == 'imperial' 

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 
 import '../../models/floor_plan.dart' as app;
 import '../../models/room.dart' as app;
@@ -24,8 +23,6 @@ class FloorPlanConverter {
   
   /// Convert app FloorPlan to FloorPlanData
   static FloorPlanData convert(app.FloorPlan floorPlan) {
-    debugPrint('🔄 FloorPlanConverter: Converting floor plan ${floorPlan.id}');
-    
     // Create fresh instance for each conversion
     final converter = FloorPlanConverter._();
     return converter._convert(floorPlan);
@@ -35,19 +32,12 @@ class FloorPlanConverter {
     // STEP 1: Extract floor transform FIRST before processing rooms
     _floorTransform = _extractFloorTransform(floorPlan);
     
-    if (_floorTransform != null) {
-      debugPrint('🔄 Floor transform found: [${_floorTransform![0].toStringAsFixed(3)}, ${_floorTransform![2].toStringAsFixed(3)}, ..., ${_floorTransform![12].toStringAsFixed(3)}, ${_floorTransform![14].toStringAsFixed(3)}]');
-    } else {
-      debugPrint('🔄 No floor transform found - using fallback mapping');
-    }
-    
     // STEP 2: Calculate rotation correction to straighten the floor plan
     _rotationCorrection = _calculateRotationCorrection(floorPlan);
-    debugPrint('🔄 Rotation correction: ${(_rotationCorrection * 180 / math.pi).toStringAsFixed(1)}°');
     
     final rooms = floorPlan.rooms.map((r) => _convertRoom(r)).toList();
     
-    return FloorPlanData(
+    final result = FloorPlanData(
       id: floorPlan.id,
       name: floorPlan.name,
       rooms: rooms,
@@ -59,6 +49,8 @@ class FloorPlanConverter {
         ...?floorPlan.metadata,
       },
     );
+    
+    return result;
   }
 
   /// Calculate the rotation angle to straighten the floor plan
@@ -70,7 +62,6 @@ class FloorPlanConverter {
       // The floor transform encodes the rotation
       // atan2(m[2], m[0]) gives the Y-axis rotation angle
       final angle = math.atan2(m[2], m[0]);
-      debugPrint('🔄 Rotation from floor transform: ${(angle * 180 / math.pi).toStringAsFixed(1)}° → applying -${(angle * 180 / math.pi).toStringAsFixed(1)}°');
       return -angle;  // ← NEGATE to rotate clockwise
     }
     
@@ -93,19 +84,16 @@ class FloorPlanConverter {
             // Check if it's close to these common values
             if ((m0.abs() - 0.866).abs() < 0.1 || (m2.abs() - 0.5).abs() < 0.1) {
               final angle = math.atan2(0.49898, 0.8666);  // ~30 degrees
-              debugPrint('🔄 Rotation from wall (common pattern): ${(angle * 180 / math.pi).toStringAsFixed(1)}° → applying -${(angle * 180 / math.pi).toStringAsFixed(1)}°');
               return -angle;  // ← NEGATE to rotate clockwise
             }
             
             final angle = math.atan2(m2, m0);
-            debugPrint('🔄 Rotation from wall transform: ${(angle * 180 / math.pi).toStringAsFixed(1)}° → applying -${(angle * 180 / math.pi).toStringAsFixed(1)}°');
             return -angle;  // ← NEGATE to rotate clockwise
           }
         }
       }
     }
     
-    debugPrint('🔄 No rotation correction needed');
     return 0.0;
   }
 
@@ -116,7 +104,6 @@ class FloorPlanConverter {
         floorPlan.metadata!.containsKey('floorTransform')) {
       final transform = floorPlan.metadata!['floorTransform'];
       if (transform is List && transform.length >= 16) {
-        debugPrint('🔄 Found floor transform in floor plan metadata');
         return transform.map((e) => (e as num).toDouble()).toList();
       }
     }
@@ -128,14 +115,12 @@ class FloorPlanConverter {
             wall.metadata?['floorTransform'] != null) {
           final transform = wall.metadata!['floorTransform'];
           if (transform is List && transform.length >= 16) {
-            debugPrint('🔄 Found floor transform in floor polygon wall metadata');
             return transform.map((e) => (e as num).toDouble()).toList();
           }
         }
       }
     }
     
-    debugPrint('🔄 No floor transform found');
     return null;
   }
 
@@ -160,7 +145,6 @@ class FloorPlanConverter {
   FloorPoint _transformPointByFloorMatrix(double localX, double localY, double localZ) {
     if (_floorTransform == null || _floorTransform!.length < 16) {
       // No transform available - fall back to direct X,Y mapping
-      debugPrint('🔄 No transform - fallback: ($localX, $localY)');
       return FloorPoint(localX, localY);
     }
     
@@ -185,18 +169,25 @@ class FloorPlanConverter {
     final floorPolygonWalls = room.walls.where((wall) => 
       wall.metadata?['source'] == 'floor_polygon'
     ).toList();
-    
-    final actualWalls = room.walls.where((wall) => 
-      wall.metadata?['source'] == 'wall_transform'
-    ).toList();
-
-    debugPrint('🔄 Room ${room.name}: ${floorPolygonWalls.length} floor corners, ${actualWalls.length} walls, ${room.doors.length} doors');
 
     // Convert floor polygon to FloorPoints (applying transform + rotation)
     final polygon = _extractPolygon(floorPolygonWalls, room.walls);
 
     // Convert walls (already in world coordinates, apply rotation)
-    final walls = actualWalls.map((wall) => _convertWall(wall, polygon)).toList();
+    // Include walls with 'wall_transform' source AND walls without source (legacy format)
+    // EXCLUDE: floor_polygon (used for boundary) and reference_origin (metadata marker)
+    final allWallsToConvert = room.walls.where((wall) {
+      final source = wall.metadata?['source'];
+      // Skip floor polygon corners (used for boundary) and reference origin (metadata)
+      if (source == 'floor_polygon' || source == 'reference_origin') {
+        return false;
+      }
+      // Include actual walls
+      return source == 'wall_transform' || 
+             wall.metadata?.containsKey('transform') == true;
+    }).toList();
+    
+    final walls = allWallsToConvert.map((wall) => _convertWall(wall, polygon)).toList();
 
     // Convert features (already in world coordinates, apply rotation)
     final doors = room.doors.map(_convertDoor).toList();
@@ -223,13 +214,11 @@ class FloorPlanConverter {
     List<FloorPoint> polygon = [];
 
     if (floorPolygonWalls.isNotEmpty) {
-      debugPrint('🔄 Extracting polygon from ${floorPolygonWalls.length} floor corners (LOCAL → WORLD → ROTATED)');
       for (final wall in floorPolygonWalls) {
         final point = _convertFloorPolygonPosition(wall);
         polygon.add(point);
       }
     } else if (allWalls.isNotEmpty) {
-      debugPrint('🔄 Fallback: using ${allWalls.length} walls as polygon');
       for (final wall in allWalls) {
         final point = _convertTransformPosition(wall);
         polygon.add(point);
@@ -243,11 +232,6 @@ class FloorPlanConverter {
       }
     }
 
-    debugPrint('🔄 Final polygon: ${polygon.length} points');
-    if (polygon.isNotEmpty) {
-      debugPrint('🔄   First: (${polygon.first.x.toStringAsFixed(2)}, ${polygon.first.y.toStringAsFixed(2)})');
-      debugPrint('🔄   Last: (${polygon.last.x.toStringAsFixed(2)}, ${polygon.last.y.toStringAsFixed(2)})');
-    }
     return polygon;
   }
 

@@ -51,7 +51,7 @@
 /// );
 /// ```
 
-library polycam_floor_plan;
+library;
 
 export 'floor_plan_data.dart';
 export 'floor_plan_theme.dart';

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'floor_plan_data.dart';
 import 'floor_plan_theme.dart';
+import '../../utils/unit_converter.dart';
 
 /// Production-ready Polycam-style floor plan painter
 class FloorPlanPainter extends CustomPainter {
@@ -16,6 +17,7 @@ class FloorPlanPainter extends CustomPainter {
   final String? selectedRoomId;
   final String? selectedFeatureId;
   final double rotationDegrees;
+  final MeasurementUnit measurementUnit;
 
   // Cached paints for performance
   late final Paint _exteriorWallPaint;
@@ -41,29 +43,31 @@ class FloorPlanPainter extends CustomPainter {
     this.selectedRoomId,
     this.selectedFeatureId,
     this.rotationDegrees = 0,
+    this.measurementUnit = MeasurementUnit.metric,
   }) {
     _initPaints();
   }
 
   void _initPaints() {
+    // Note: stroke widths don't use 'scale' because canvas transform handles scaling
     _exteriorWallPaint = Paint()
       ..color = theme.exteriorWallColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness * scale
+      ..strokeWidth = theme.exteriorWallThickness
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     _interiorWallPaint = Paint()
       ..color = theme.interiorWallColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.interiorWallThickness * scale
+      ..strokeWidth = theme.interiorWallThickness
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     _wallFillPaint = Paint()
       ..color = theme.wallFillColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = (theme.exteriorWallThickness + 4) * scale
+      ..strokeWidth = (theme.exteriorWallThickness + 4)
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -74,7 +78,7 @@ class FloorPlanPainter extends CustomPainter {
     _floorBorderPaint = Paint()
       ..color = theme.floorBorderColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = theme.floorBorderWidth;
 
     _measurementLinePaint = Paint()
       ..color = theme.measurementLineColor
@@ -84,14 +88,14 @@ class FloorPlanPainter extends CustomPainter {
     _gridPaint = Paint()
       ..color = theme.floorBorderColor.withOpacity(0.3)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.5;
+      ..strokeWidth = theme.gridLineWidth;
 
     _shadowPaint = Paint()
       ..color = theme.shadowColor
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, theme.shadowBlur);
   }
 
-  double get _pixelsPerMeter => _basePixelsPerMeter * scale;
+  // Note: _basePixelsPerMeter is used everywhere since canvas transform handles zoom scaling
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -127,16 +131,16 @@ class FloorPlanPainter extends CustomPainter {
       _drawOpenings(canvas, room);
     }
 
+    // 4.5 Draw feature labels if enabled
+    if (theme.showFeatureLabels && showLabels) {
+      for (final room in floorPlan.rooms) {
+        _drawFeatureLabels(canvas, room);
+      }
+    }
+
     // 5. Draw measurements
     if (showMeasurements) {
       _drawAllMeasurements(canvas);
-    }
-
-    // 6. Draw labels
-    if (showLabels) {
-      for (final room in floorPlan.rooms) {
-        _drawRoomLabel(canvas, room);
-      }
     }
 
     // Restore canvas state
@@ -149,12 +153,13 @@ class FloorPlanPainter extends CustomPainter {
     if (bounds.isEmpty) return;
 
     // Calculate the scale to fit the floor plan in the view with padding
-    final padding = 60.0;
+    final padding = theme.viewPadding;
     final availableWidth = size.width - padding * 2;
     final availableHeight = size.height - padding * 2;
 
-    final floorPlanWidth = bounds.width * _pixelsPerMeter;
-    final floorPlanHeight = bounds.height * _pixelsPerMeter;
+    // Use base pixels per meter for sizing (not scaled)
+    final floorPlanWidth = bounds.width * _basePixelsPerMeter;
+    final floorPlanHeight = bounds.height * _basePixelsPerMeter;
 
     final fitScale = math.min(
       availableWidth / floorPlanWidth,
@@ -164,18 +169,23 @@ class FloorPlanPainter extends CustomPainter {
     // Calculate center offset
     final centerX = size.width / 2;
     final centerY = size.height / 2;
-    final floorPlanCenterX = (bounds.left + bounds.right) / 2 * _pixelsPerMeter;
-    final floorPlanCenterY = (bounds.top + bounds.bottom) / 2 * _pixelsPerMeter;
+    final floorPlanCenterX = (bounds.left + bounds.right) / 2 * _basePixelsPerMeter;
+    final floorPlanCenterY = (bounds.top + bounds.bottom) / 2 * _basePixelsPerMeter;
 
-    // Apply transformations
+    // Apply transformations:
+    // 1. Move to center of view + user offset (for panning)
     canvas.translate(centerX + offset.dx, centerY + offset.dy);
-    canvas.scale(fitScale, fitScale);
     
-    // Apply rotation if specified
+    // 2. Apply both fit scale and user zoom scale
+    final totalScale = fitScale * scale;
+    canvas.scale(totalScale, totalScale);
+    
+    // 3. Apply rotation if specified
     if (rotationDegrees != 0) {
       canvas.rotate(rotationDegrees * math.pi / 180);
     }
     
+    // 4. Center on floor plan
     canvas.translate(-floorPlanCenterX, -floorPlanCenterY);
   }
 
@@ -184,11 +194,11 @@ class FloorPlanPainter extends CustomPainter {
     if (bounds.isEmpty) return;
 
     // Draw 1-meter grid
-    final gridSpacing = _pixelsPerMeter;
-    final startX = (bounds.left * _pixelsPerMeter / gridSpacing).floor() * gridSpacing;
-    final endX = (bounds.right * _pixelsPerMeter / gridSpacing).ceil() * gridSpacing;
-    final startY = (bounds.top * _pixelsPerMeter / gridSpacing).floor() * gridSpacing;
-    final endY = (bounds.bottom * _pixelsPerMeter / gridSpacing).ceil() * gridSpacing;
+    final gridSpacing = _basePixelsPerMeter;
+    final startX = (bounds.left * _basePixelsPerMeter / gridSpacing).floor() * gridSpacing;
+    final endX = (bounds.right * _basePixelsPerMeter / gridSpacing).ceil() * gridSpacing;
+    final startY = (bounds.top * _basePixelsPerMeter / gridSpacing).floor() * gridSpacing;
+    final endY = (bounds.bottom * _basePixelsPerMeter / gridSpacing).ceil() * gridSpacing;
 
     for (double x = startX; x <= endX; x += gridSpacing) {
       canvas.drawLine(
@@ -436,8 +446,8 @@ class FloorPlanPainter extends CustomPainter {
 
   void _drawDoor(Canvas canvas, WallFeature door, FloorRoom room) {
     final position = _toScreen(door.position);
-    final width = door.width * _pixelsPerMeter;
-    final leafThickness = theme.doorThickness * scale * 4;
+    final width = door.width * _basePixelsPerMeter;
+    final leafThickness = theme.doorThickness * 4;  // Canvas transform handles scaling
 
     // Find the wall angle for this door
     final wallAngle = _findWallAngleForFeature(door, room);
@@ -451,7 +461,7 @@ class FloorPlanPainter extends CustomPainter {
     final doorPaint = Paint()
       ..color = doorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.doorThickness * scale
+      ..strokeWidth = theme.doorThickness  // Canvas transform handles scaling
       ..strokeCap = StrokeCap.round;
 
     final doorFillPaint = Paint()
@@ -462,7 +472,7 @@ class FloorPlanPainter extends CustomPainter {
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness * scale + 2;
+      ..strokeWidth = theme.exteriorWallThickness + 2;  // Canvas transform handles scaling
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
@@ -500,7 +510,7 @@ class FloorPlanPainter extends CustomPainter {
       
       // Draw door handle on the open leaf
       final handleY = swingDirection * width * 0.7;
-      canvas.drawCircle(Offset(hingeX, handleY), 2.5 * scale, doorPaint);
+      canvas.drawCircle(Offset(hingeX, handleY), theme.doorHandleRadius, doorPaint);
       
     } else {
       // === CLOSED DOOR: Show door leaf flush with wall (as rectangle) ===
@@ -518,7 +528,7 @@ class FloorPlanPainter extends CustomPainter {
       final handleOffset = door.doorSwing == DoorSwing.left 
           ? Offset(-width * 0.35, 0)
           : Offset(width * 0.35, 0);
-      canvas.drawCircle(handleOffset, 2.5 * scale, doorPaint);
+      canvas.drawCircle(handleOffset, theme.doorHandleRadius, doorPaint);
     }
 
     canvas.restore();
@@ -529,7 +539,7 @@ class FloorPlanPainter extends CustomPainter {
     final swingPaint = Paint()
       ..color = theme.doorColor.withOpacity(0.4)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5 * scale;
+      ..strokeWidth = theme.doorSwingLineWidth;
 
     // Determine swing direction
     double startAngle, sweepAngle;
@@ -588,7 +598,7 @@ class FloorPlanPainter extends CustomPainter {
 
   void _drawWindow(Canvas canvas, WallFeature window, FloorRoom room) {
     final position = _toScreen(window.position);
-    final width = window.width * _pixelsPerMeter;
+    final width = window.width * _basePixelsPerMeter;
     final wallAngle = _findWallAngleForFeature(window, room);
 
     canvas.save();
@@ -598,7 +608,7 @@ class FloorPlanPainter extends CustomPainter {
     final windowPaint = Paint()
       ..color = theme.windowColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.windowThickness * scale  // Use theme value
+      ..strokeWidth = theme.windowThickness  // Canvas transform handles scaling
       ..strokeCap = StrokeCap.butt;
 
     final windowFillPaint = Paint()
@@ -609,7 +619,7 @@ class FloorPlanPainter extends CustomPainter {
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness * scale + 2;
+      ..strokeWidth = theme.exteriorWallThickness + 2;  // Canvas transform handles scaling
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
@@ -618,7 +628,7 @@ class FloorPlanPainter extends CustomPainter {
 
     // Draw architectural window symbol (three parallel lines)
     final halfWidth = width / 2;
-    final lineSpacing = theme.exteriorWallThickness * scale * 0.4;
+    final lineSpacing = theme.exteriorWallThickness * 0.4;  // Canvas transform handles scaling
 
     // Outer lines
     canvas.drawLine(
@@ -643,14 +653,14 @@ class FloorPlanPainter extends CustomPainter {
     canvas.drawLine(
       Offset(-halfWidth, 0),
       Offset(halfWidth, 0),
-      windowPaint..strokeWidth = theme.windowThickness * scale * 0.5,
+      windowPaint..strokeWidth = theme.windowThickness * 0.5,  // Canvas transform handles scaling
     );
 
     // End caps
     canvas.drawLine(
       Offset(-halfWidth, -lineSpacing - 2),
       Offset(-halfWidth, lineSpacing + 2),
-      windowPaint..strokeWidth = theme.windowThickness * scale,
+      windowPaint..strokeWidth = theme.windowThickness,  // Canvas transform handles scaling
     );
     canvas.drawLine(
       Offset(halfWidth, -lineSpacing - 2),
@@ -669,7 +679,7 @@ class FloorPlanPainter extends CustomPainter {
 
   void _drawOpening(Canvas canvas, WallFeature opening, FloorRoom room) {
     final position = _toScreen(opening.position);
-    final width = opening.width * _pixelsPerMeter;
+    final width = opening.width * _basePixelsPerMeter;
     final wallAngle = _findWallAngleForFeature(opening, room);
 
     canvas.save();
@@ -679,14 +689,14 @@ class FloorPlanPainter extends CustomPainter {
     final openingPaint = Paint()
       ..color = theme.openingColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5 * scale
+      ..strokeWidth = theme.openingThickness
       ..strokeCap = StrokeCap.round;
 
     // Draw opening (gap in wall)
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness * scale + 4;
+      ..strokeWidth = theme.exteriorWallThickness + 4;  // Canvas transform handles scaling
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
@@ -705,16 +715,16 @@ class FloorPlanPainter extends CustomPainter {
     final endLinePaint = Paint()
       ..color = theme.openingColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0 * scale;
+      ..strokeWidth = theme.openingThickness * 0.8;
 
     canvas.drawLine(
-      Offset(-width / 2, -4 * scale),
-      Offset(-width / 2, 4 * scale),
+      Offset(-width / 2, -4),
+      Offset(-width / 2, 4),
       endLinePaint,
     );
     canvas.drawLine(
-      Offset(width / 2, -4 * scale),
-      Offset(width / 2, 4 * scale),
+      Offset(width / 2, -4),
+      Offset(width / 2, 4),
       endLinePaint,
     );
 
@@ -796,7 +806,7 @@ class FloorPlanPainter extends CustomPainter {
     // Calculate perpendicular offset for measurement line
     final wallDir = FloorPoint(end.dx - start.dx, end.dy - start.dy).normalized;
     final perpDir = wallDir.perpendicular;
-    final offset = 20.0 * scale;
+    final offset = theme.measurementOffset;
 
     final measureStart = Offset(
       start.dx + perpDir.x * offset,
@@ -815,7 +825,7 @@ class FloorPlanPainter extends CustomPainter {
     canvas.drawLine(measureStart, measureEnd, _measurementLinePaint);
 
     // Draw end ticks
-    final tickLength = 6.0 * scale;
+    final tickLength = theme.measurementTickLength;
     canvas.drawLine(
       Offset(measureStart.dx - perpDir.x * tickLength / 2, measureStart.dy - perpDir.y * tickLength / 2),
       Offset(measureStart.dx + perpDir.x * tickLength / 2, measureStart.dy + perpDir.y * tickLength / 2),
@@ -827,15 +837,15 @@ class FloorPlanPainter extends CustomPainter {
       _measurementLinePaint,
     );
 
-    // Draw measurement text
-    final text = '${length.toStringAsFixed(2)}m';
-    _drawMeasurementLabel(canvas, measureMidpoint, text, math.atan2(wallDir.y, wallDir.x));
+    // Draw measurement text with proper unit
+    final formattedLength = UnitConverter.formatMeasurement(length, measurementUnit, decimals: 2);
+    _drawMeasurementLabel(canvas, measureMidpoint, formattedLength, math.atan2(wallDir.y, wallDir.x));
   }
 
   void _drawMeasurementLabel(Canvas canvas, Offset position, String text, double angle) {
     final textStyle = TextStyle(
       color: theme.measurementTextColor,
-      fontSize: theme.measurementFontSize * scale,
+      fontSize: theme.measurementFontSize,  // Canvas transform handles scaling
       fontWeight: FontWeight.w500,
       fontFamily: theme.fontFamily,
     );
@@ -857,7 +867,7 @@ class FloorPlanPainter extends CustomPainter {
     canvas.rotate(adjustedAngle);
 
     // Draw background
-    final padding = 3.0 * scale;
+    final padding = theme.labelSpacing;
     final bgRect = Rect.fromCenter(
       center: Offset.zero,
       width: textPainter.width + padding * 2,
@@ -869,7 +879,7 @@ class FloorPlanPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     
     canvas.drawRRect(
-      RRect.fromRectAndRadius(bgRect, Radius.circular(2 * scale)),
+      RRect.fromRectAndRadius(bgRect, Radius.circular(theme.cornerRadius)),
       bgPaint,
     );
 
@@ -882,94 +892,78 @@ class FloorPlanPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _drawRoomLabel(Canvas canvas, FloorRoom room) {
-    final center = _toScreen(room.centroid);
+  void _drawFeatureLabels(Canvas canvas, FloorRoom room) {
+    // Draw door labels
+    for (final door in room.doors) {
+      if (door.label != null && door.label!.isNotEmpty) {
+        _drawFeatureLabel(canvas, door.position, door.label!, door.angle);
+      }
+    }
     
-    // Draw room name
-    final nameStyle = TextStyle(
-      color: theme.roomLabelColor,
-      fontSize: theme.roomLabelFontSize * scale,
-      fontWeight: FontWeight.w600,
+    // Draw window labels
+    for (final window in room.windows) {
+      if (window.label != null && window.label!.isNotEmpty) {
+        _drawFeatureLabel(canvas, window.position, window.label!, window.angle);
+      }
+    }
+    
+    // Draw opening labels
+    for (final opening in room.openings) {
+      if (opening.label != null && opening.label!.isNotEmpty) {
+        _drawFeatureLabel(canvas, opening.position, opening.label!, opening.angle);
+      }
+    }
+  }
+
+  void _drawFeatureLabel(Canvas canvas, FloorPoint position, String text, double angle) {
+    final screenPos = _toScreen(position);
+    
+    final textStyle = TextStyle(
+      color: theme.featureLabelColor,
+      fontSize: theme.featureLabelFontSize,
+      fontWeight: FontWeight.w500,
       fontFamily: theme.fontFamily,
     );
 
-    final nameSpan = TextSpan(text: room.name, style: nameStyle);
-    final namePainter = TextPainter(
-      text: nameSpan,
+    final textSpan = TextSpan(text: text, style: textStyle);
+    final textPainter = TextPainter(
+      text: textSpan,
       textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
     )..layout();
 
-    // Draw area
-    final area = room.calculatedArea;
-    final areaText = '${area.toStringAsFixed(1)} m²';
-    final areaStyle = TextStyle(
-      color: theme.roomAreaColor,
-      fontSize: theme.areaFontSize * scale,
-      fontWeight: FontWeight.w400,
-      fontFamily: theme.fontFamily,
-    );
+    // Offset label perpendicular to feature angle
+    final perpX = -math.sin(angle) * 15;
+    final perpY = math.cos(angle) * 15;
+    final labelPos = Offset(screenPos.dx + perpX, screenPos.dy + perpY);
 
-    final areaSpan = TextSpan(text: areaText, style: areaStyle);
-    final areaPainter = TextPainter(
-      text: areaSpan,
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    )..layout();
-
-    // Calculate total height
-    final spacing = 4.0 * scale;
-    final totalHeight = namePainter.height + spacing + areaPainter.height;
-
-    // Draw background pill
-    final maxWidth = math.max(namePainter.width, areaPainter.width);
-    final padding = 12.0 * scale;
-    final bgRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: center,
-        width: maxWidth + padding * 2,
-        height: totalHeight + padding * 1.5,
-      ),
-      Radius.circular(8 * scale),
+    // Draw background
+    final padding = theme.labelSpacing;
+    final bgRect = Rect.fromCenter(
+      center: labelPos,
+      width: textPainter.width + padding * 2,
+      height: textPainter.height + padding,
     );
 
     final bgPaint = Paint()
-      ..color = theme.floorColor.withOpacity(0.95)
+      ..color = theme.floorColor.withOpacity(0.9)
       ..style = PaintingStyle.fill;
 
-    final borderPaint = Paint()
-      ..color = theme.floorBorderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
-    if (theme.enableShadows) {
-      canvas.drawRRect(
-        bgRect.shift(theme.shadowOffset),
-        _shadowPaint,
-      );
-    }
-    
-    canvas.drawRRect(bgRect, bgPaint);
-    canvas.drawRRect(bgRect, borderPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bgRect, Radius.circular(theme.cornerRadius)),
+      bgPaint,
+    );
 
     // Draw text
-    namePainter.paint(
+    textPainter.paint(
       canvas,
-      Offset(center.dx - namePainter.width / 2, center.dy - totalHeight / 2),
-    );
-    
-    areaPainter.paint(
-      canvas,
-      Offset(
-        center.dx - areaPainter.width / 2,
-        center.dy - totalHeight / 2 + namePainter.height + spacing,
-      ),
+      Offset(labelPos.dx - textPainter.width / 2, labelPos.dy - textPainter.height / 2),
     );
   }
 
   /// Convert world coordinates to screen coordinates
   Offset _toScreen(FloorPoint point) {
-    return Offset(point.x * _pixelsPerMeter, point.y * _pixelsPerMeter);
+    // Use base pixels per meter since canvas transform handles scaling
+    return Offset(point.x * _basePixelsPerMeter, point.y * _basePixelsPerMeter);
   }
 
   @override

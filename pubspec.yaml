@@ -77,6 +77,7 @@ dependencies:
   intl: ^0.19.0
   path: ^1.8.3
   archive: ^3.4.0
+  gal: ^2.3.0  # Save images to gallery
 
 dev_dependencies:
   flutter_test:

@@ -209,7 +209,7 @@ class FloorRoom {
     return FloorPoint(cx / polygon.length, cy / polygon.length);
   }
 
-  /// Get bounding box
+  /// Get bounding box including all features (walls, doors, windows, openings)
   Rect get bounds {
     if (polygon.isEmpty) return Rect.zero;
     
@@ -218,11 +218,29 @@ class FloorRoom {
     double minY = polygon.first.y;
     double maxY = polygon.first.y;
     
+    // Include polygon points
     for (final point in polygon) {
       minX = math.min(minX, point.x);
       maxX = math.max(maxX, point.x);
       minY = math.min(minY, point.y);
       maxY = math.max(maxY, point.y);
+    }
+    
+    // Include walls (start and end points)
+    for (final wall in walls) {
+      minX = math.min(minX, math.min(wall.start.x, wall.end.x));
+      maxX = math.max(maxX, math.max(wall.start.x, wall.end.x));
+      minY = math.min(minY, math.min(wall.start.y, wall.end.y));
+      maxY = math.max(maxY, math.max(wall.start.y, wall.end.y));
+    }
+    
+    // Include doors, windows, and openings (position + half width in each direction)
+    for (final feature in [...doors, ...windows, ...openings]) {
+      final halfWidth = feature.width / 2;
+      minX = math.min(minX, feature.position.x - halfWidth);
+      maxX = math.max(maxX, feature.position.x + halfWidth);
+      minY = math.min(minY, feature.position.y - halfWidth);
+      maxY = math.max(maxY, feature.position.y + halfWidth);
     }
     
     return Rect.fromLTRB(minX, minY, maxX, maxY);
@@ -267,7 +285,7 @@ class FloorPlanData {
     return rooms.expand((room) => room.openings).toList();
   }
 
-  /// Get overall bounding box
+  /// Get overall bounding box with padding to ensure edge elements are visible
   Rect get bounds {
     if (rooms.isEmpty) return Rect.zero;
     
@@ -286,7 +304,9 @@ class FloorPlanData {
     
     if (minX.isInfinite || maxX.isInfinite) return Rect.zero;
     
-    return Rect.fromLTRB(minX, minY, maxX, maxY);
+    // Add 0.5m padding on all sides to ensure edge elements are fully visible
+    const padding = 0.5;
+    return Rect.fromLTRB(minX - padding, minY - padding, maxX + padding, maxY + padding);
   }
 
   /// Calculate total area from all rooms

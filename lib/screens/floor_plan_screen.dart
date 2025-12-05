@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:gal/gal.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_state.dart';
 import '../models/floor_plan.dart';
@@ -13,6 +15,7 @@ import '../services/floor_plan_storage_service.dart';
 import '../services/preferences_service.dart';
 import '../utils/unit_converter.dart';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 class FloorPlanScreen extends StatefulWidget {
   const FloorPlanScreen({super.key});
@@ -24,14 +27,30 @@ class FloorPlanScreen extends StatefulWidget {
 class _FloorPlanScreenState extends State<FloorPlanScreen> {
   bool _showMeasurements = true;
   bool _showLabels = false; // Labels hidden by default - user can enable via settings
-  bool _autoRotate = false; // Auto-rotate disabled by default - user can enable via settings
+  bool _showTotalArea = true; // Show total area by default
   bool _is3DView = false; // Start with 2D view
   bool _isPaintView = false; // Paint view for material customization
-  MeasurementUnit _measurementUnit = MeasurementUnit.imperial; // Default to feet/inches
+  MeasurementUnit _measurementUnit = MeasurementUnit.metric; // Default to meters
+  
+  // Address input controller
+  final TextEditingController _addressController = TextEditingController();
+  
+  // Key for capturing floor plan image
+  final GlobalKey _floorPlanRepaintKey = GlobalKey();
+  
+  // Side panel state for 2D floor plan
+  bool _showSidePanel = false;
+  String _currentPanelTarget = 'Walls'; // 'Walls', 'Floor', or 'Settings'
+  
+  // Tree structure state
+  bool _isFloorPlanExpanded = true; // Floor Plan root expanded by default
+  Set<String> _expandedRooms = {}; // Set of expanded room IDs
+  Set<String> _expandedSections = {}; // Set of expanded section keys (roomId_section)
   
   // Cache the USDZ path future to prevent continuous rebuilds
   String? _lastFloorPlanId;
   Future<String?>? _usdzPathFuture;
+  String? _lastInitializedFloorPlanId; // Track which floor plan we've initialized expanded rooms for
   
   @override
   void initState() {
@@ -39,11 +58,272 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     _loadPreferences();
   }
   
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
+  }
+  
   Future<void> _loadPreferences() async {
     final unit = await PreferencesService.getMeasurementUnit();
     setState(() {
       _measurementUnit = unit;
     });
+  }
+  
+  /// Download floor plan as image
+  Future<void> _downloadFloorPlanImage() async {
+    try {
+      // Get the current floor plan
+      final appState = context.read<AppStateBloc>().state;
+      final floorPlan = appState.currentFloorPlan;
+      
+      if (floorPlan == null) {
+        _showSnackBar('No floor plan available');
+        return;
+      }
+      
+      // Show loading indicator
+      _showSnackBar('Generating image...');
+      
+      // Create the image
+      final image = await _generateFloorPlanImage(floorPlan);
+      if (image == null) {
+        _showSnackBar('Failed to generate image');
+        return;
+      }
+      
+      // Save to temporary file first
+      final directory = await getApplicationDocumentsDirectory();
+      final fileName = 'floor_plan_${DateTime.now().millisecondsSinceEpoch}.png';
+      final filePath = '${directory.path}/$fileName';
+      final file = File(filePath);
+      await file.writeAsBytes(image);
+      
+      // Save to gallery
+      await Gal.putImage(filePath, album: 'AR Measurement');
+      
+      // Clean up temp file
+      await file.delete();
+      
+      _showSnackBar('Image saved to Photos!');
+      debugPrint('📸 Floor plan image saved to gallery');
+      
+    } catch (e) {
+      debugPrint('❌ Error downloading floor plan image: $e');
+      _showSnackBar('Error saving image: ${e.toString()}');
+    }
+  }
+  
+  /// Generate floor plan image with Polycam-style format
+  Future<List<int>?> _generateFloorPlanImage(FloorPlan floorPlan) async {
+    try {
+      // Capture the actual floor plan widget
+      final boundary = _floorPlanRepaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) {
+        debugPrint('❌ Could not find floor plan boundary');
+        return null;
+      }
+      
+      // Capture the floor plan at 3x resolution for quality
+      final floorPlanImage = await boundary.toImage(pixelRatio: 3.0);
+      final floorPlanByteData = await floorPlanImage.toByteData(format: ui.ImageByteFormat.png);
+      if (floorPlanByteData == null) return null;
+      
+      // Get floor plan dimensions and scale factor
+      final fpWidth = floorPlanImage.width.toDouble();
+      final fpHeight = floorPlanImage.height.toDouble();
+      const double floorPlanScale = 1.4; // Scale up the floor plan
+      final scaledFpWidth = fpWidth * floorPlanScale;
+      final scaledFpHeight = fpHeight * floorPlanScale;
+      
+      // Final image dimensions with header and footer
+      const double headerHeight = 400;
+      const double footerHeight = 250;
+      final double totalWidth = scaledFpWidth;
+      final double totalHeight = scaledFpHeight + headerHeight + footerHeight;
+      
+      // Create a picture recorder for the final composite image
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      
+      // Background
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, totalWidth, totalHeight),
+        Paint()..color = Colors.white,
+      );
+      
+      // Get address and area
+      final address = _addressController.text.trim();
+      final totalArea = UnitConverter.formatArea(floorPlan.totalArea, _measurementUnit);
+      
+      // Draw header section
+      double yOffset = 40;
+      
+      // Title "Room Plan"
+      final titlePainter = TextPainter(
+        text: const TextSpan(
+          text: 'Room Plan',
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: 140,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      titlePainter.paint(canvas, Offset((totalWidth - titlePainter.width) / 2, yOffset));
+      yOffset += titlePainter.height + 12;
+      
+      // Total area (show on top)
+      final areaPainter = TextPainter(
+        text: TextSpan(
+          text: 'Total Area: $totalArea',
+          style: TextStyle(
+            color: Colors.grey.shade700,
+            fontSize: 80,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      areaPainter.paint(canvas, Offset((totalWidth - areaPainter.width) / 2, yOffset));
+      yOffset += areaPainter.height + 8;
+      
+      // Address (only show if entered)
+      if (address.isNotEmpty) {
+        final addressPainter = TextPainter(
+          text: TextSpan(
+            text: address,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 60,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        addressPainter.paint(canvas, Offset((totalWidth - addressPainter.width) / 2, yOffset));
+      }
+      
+      // Draw the captured floor plan image (scaled up)
+      canvas.save();
+      canvas.translate(0, headerHeight);
+      canvas.scale(floorPlanScale);
+      canvas.drawImage(floorPlanImage, Offset.zero, Paint());
+      canvas.restore();
+      
+      // Draw footer
+      final footerY = headerHeight + scaledFpHeight + 20;
+      
+      // Icon size
+      const double iconSize = 100;
+      const double iconPadding = 16;
+      
+      // "made with" text
+      final madeWithPainter = TextPainter(
+        text: TextSpan(
+          text: 'made with',
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 60,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      
+      // App name
+      final appNamePainter = TextPainter(
+        text: const TextSpan(
+          text: 'ClaimAssist',
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: 100,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      
+      final footerTotalHeight = madeWithPainter.height + 4 + appNamePainter.height;
+      final footerStartY = footerY + (footerHeight - 120 - footerTotalHeight) / 2;
+      
+      // Calculate total footer content width (icon + text)
+      final footerContentWidth = iconSize + iconPadding + appNamePainter.width;
+      final footerStartX = (totalWidth - footerContentWidth) / 2;
+      
+      // Draw icon background (black circle with white icon)
+      final iconCenterX = footerStartX + iconSize / 2;
+      final iconCenterY = footerStartY + madeWithPainter.height + 4 + appNamePainter.height / 2;
+      
+      // Draw black rounded rect background for icon
+      final iconRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(iconCenterX, iconCenterY),
+          width: iconSize,
+          height: iconSize,
+        ),
+        const Radius.circular(12),
+      );
+      canvas.drawRRect(iconRect, Paint()..color = Colors.black);
+      
+      // Draw "C" letter as icon (white on black background)
+      final iconTextPainter = TextPainter(
+        text: const TextSpan(
+          text: 'C',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 38,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      iconTextPainter.paint(
+        canvas, 
+        Offset(
+          iconCenterX - iconTextPainter.width / 2,
+          iconCenterY - iconTextPainter.height / 2,
+        ),
+      );
+      
+      // Draw "made with" centered above the app name
+      madeWithPainter.paint(
+        canvas, 
+        Offset(
+          footerStartX + iconSize + iconPadding + (appNamePainter.width - madeWithPainter.width) / 2, 
+          footerStartY,
+        ),
+      );
+      
+      // Draw app name next to the icon
+      appNamePainter.paint(
+        canvas, 
+        Offset(
+          footerStartX + iconSize + iconPadding,
+          footerStartY + madeWithPainter.height + 4,
+        ),
+      );
+      
+      // Convert to image
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(totalWidth.toInt(), totalHeight.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      
+      return byteData?.buffer.asUint8List();
+      
+    } catch (e) {
+      debugPrint('❌ Error generating floor plan image: $e');
+      return null;
+    }
+  }
+  
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
   
   /// Get or create cached USDZ path future for a floor plan
@@ -161,8 +441,11 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         
         if (floorPlan == null) {
       return Scaffold(
+        backgroundColor: Colors.white,
         appBar: AppBar(
-          title: const Text('2D Floor Plan'),
+          backgroundColor: Colors.white,
+          elevation: 0,
+          title: const Text('Floor Plan'),
         ),
         body: Center(
           child: Column(
@@ -220,8 +503,11 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         }
       },
       child: Scaffold(
+        backgroundColor: Colors.white,
         appBar: AppBar(
-          title: Text(_isPaintView ? 'Paint View' : (_is3DView ? '3D Floor Plan' : '2D Floor Plan')),
+          backgroundColor: Colors.white,
+          elevation: 0,
+          title: Text(_isPaintView ? 'Paint View' : (_is3DView ? '3D Floor Plan' : 'Floor Plan')),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
@@ -232,11 +518,6 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
               onPressed: () => _navigateToDetails(floorPlan),
               icon: const Icon(Icons.info_outline),
               tooltip: 'Details',
-            ),
-            IconButton(
-              onPressed: _showViewOptions,
-              icon: const Icon(Icons.settings),
-              tooltip: 'Settings',
             ),
           ],
         ),
@@ -265,8 +546,8 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildToggleButton('2D', !_is3DView && !_isPaintView, () => _switchTo2D()),
-                    _buildToggleButton('3D', _is3DView && !_isPaintView, () => _switchTo3D()),
+                    _buildToggleButton('Floor Plan', !_is3DView && !_isPaintView, () => _switchTo2D()),
+                    _buildToggleButton('Room', _is3DView && !_isPaintView, () => _switchTo3D()),
                     _buildToggleButton('Paint', _isPaintView, () => _switchToPaint()),
                   ],
                 ),
@@ -288,7 +569,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Colors.white,
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.1),
@@ -316,7 +597,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 24, color: Theme.of(context).primaryColor),
+        Icon(icon, size: 24, color: Colors.black),
         const SizedBox(height: 4),
         Text(
           value,
@@ -342,7 +623,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
+          color: isSelected ? Colors.black : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -367,15 +648,596 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         ? FloorPlanTheme.dark 
         : FloorPlanTheme.light;
     
-    return PolycamFloorPlanWidget(
-      floorPlan: floorPlanData,
-      theme: theme,
-      showMeasurements: _showMeasurements,
-      showLabels: _showLabels,
-      showGrid: false,
-      minScale: 0.5,
-      maxScale: 5.0,
-      padding: const EdgeInsets.all(16),
+    return Stack(
+      children: [
+        // Floor plan widget wrapped in RepaintBoundary for image capture
+        RepaintBoundary(
+          key: _floorPlanRepaintKey,
+          child: PolycamFloorPlanWidget(
+            floorPlan: floorPlanData,
+            theme: theme,
+            showMeasurements: _showMeasurements,
+            showLabels: _showLabels,
+            showGrid: false,
+            minScale: 0.5,
+            maxScale: 5.0,
+            padding: const EdgeInsets.all(16),
+            backgroundColor: Colors.white,
+            measurementUnit: _measurementUnit,
+            showZoomControls: false,
+            showScaleIndicator: false,
+          ),
+        ),
+        
+        // Control buttons (fixed position on right)
+        Positioned(
+          top: 16,
+          right: 16,
+          child: Column(
+            children: [
+              // Floor button (first)
+              _buildControlButton(
+                icon: Icons.layers_outlined,
+                label: 'Floor',
+                isActive: _showSidePanel && _currentPanelTarget == 'Floor',
+                onTap: () => _showPanelForTarget('Floor'),
+              ),
+              
+              const SizedBox(height: 12),
+              
+              // Settings button
+              _buildControlButton(
+                icon: Icons.settings_outlined,
+                label: 'Settings',
+                isActive: _showSidePanel && _currentPanelTarget == 'Settings',
+                onTap: () => _showPanelForTarget('Settings'),
+              ),
+              
+              const SizedBox(height: 12),
+              
+              // Download button
+              _buildControlButton(
+                icon: Icons.download,
+                label: 'Download',
+                isActive: false,
+                onTap: _downloadFloorPlanImage,
+              ),
+            ],
+          ),
+        ),
+        
+        // Side panel (opens to the left of buttons)
+        if (_showSidePanel)
+          Positioned(
+            top: 16,
+            bottom: 16,
+            right: 80, // Position to the left of buttons (48 + 16 + 16)
+            child: _buildSidePanel(floorPlan),
+          ),
+      ],
+    );
+  }
+  
+  Widget _buildControlButton({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: isActive ? Colors.black : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          size: 24,
+          color: isActive ? Colors.white : Colors.black,
+        ),
+      ),
+    );
+  }
+  
+  void _showPanelForTarget(String target) {
+    setState(() {
+      _currentPanelTarget = target;
+      _showSidePanel = true;
+    });
+  }
+  
+  Widget _buildSidePanel(FloorPlan floorPlan) {
+    final isSettings = _currentPanelTarget == 'Settings';
+    
+    return Container(
+      width: 300,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(12),
+                topRight: Radius.circular(12),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isSettings ? Icons.settings_outlined : Icons.layers_outlined,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isSettings ? 'Settings' : 'Floor Plan Layers',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _showSidePanel = false;
+                    });
+                  },
+                  child: const Icon(
+                    Icons.close,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          // Content
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(8),
+              child: isSettings ? _buildSettingsPanel() : _buildTreeStructure(floorPlan),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildSettingsPanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Measurement Units
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Text(
+            'Measurement Units',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: SegmentedButton<MeasurementUnit>(
+            segments: const [
+              ButtonSegment<MeasurementUnit>(
+                value: MeasurementUnit.metric,
+                label: Text('Meters'),
+              ),
+              ButtonSegment<MeasurementUnit>(
+                value: MeasurementUnit.imperial,
+                label: Text('Feet'),
+              ),
+            ],
+            selected: {_measurementUnit},
+            onSelectionChanged: (Set<MeasurementUnit> newSelection) {
+              setState(() {
+                _measurementUnit = newSelection.first;
+              });
+              PreferencesService.setMeasurementUnit(_measurementUnit);
+            },
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: Colors.black,
+              selectedForegroundColor: Colors.white,
+              backgroundColor: Colors.grey.shade100,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ),
+        
+        const SizedBox(height: 16),
+        
+        // Show Measurements
+        SwitchListTile(
+          title: const Text('Show Measurements'),
+          value: _showMeasurements,
+          onChanged: (bool value) {
+            setState(() {
+              _showMeasurements = value;
+            });
+          },
+          activeColor: Colors.black,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        
+        // Show Total Area
+        SwitchListTile(
+          title: const Text('Show Total Area'),
+          value: _showTotalArea,
+          onChanged: (bool value) {
+            setState(() {
+              _showTotalArea = value;
+            });
+          },
+          activeColor: Colors.black,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        
+        const SizedBox(height: 16),
+        
+        // Address Input
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Text(
+            'Address',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: TextField(
+            controller: _addressController,
+            decoration: InputDecoration(
+              hintText: 'Enter address',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: const BorderSide(color: Colors.black, width: 2),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildTreeStructure(FloorPlan floorPlan) {
+    // Initialize expanded rooms for "Regenerated Room" when floor plan changes
+    if (_lastInitializedFloorPlanId != floorPlan.id) {
+      _lastInitializedFloorPlanId = floorPlan.id;
+      // Reset and expand "Regenerated Room" by default
+      final roomsToExpand = <String>[];
+      for (final room in floorPlan.rooms) {
+        if (room.name.toLowerCase().contains('regenerated room')) {
+          roomsToExpand.add(room.id);
+        }
+      }
+      if (roomsToExpand.isNotEmpty && mounted) {
+        Future.microtask(() {
+          if (mounted) {
+            setState(() {
+              _expandedRooms.clear();
+              _expandedRooms.addAll(roomsToExpand);
+            });
+          }
+        });
+      } else if (mounted) {
+        // Clear if no regenerated room found
+        Future.microtask(() {
+          if (mounted) {
+            setState(() {
+              _expandedRooms.clear();
+            });
+          }
+        });
+      }
+    }
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        // Floor Plan root node
+        _buildFlatNode(
+          icon: Icons.map_outlined,
+          title: 'Floor Plan',
+          isExpanded: _isFloorPlanExpanded,
+          onTap: () {
+            setState(() {
+              _isFloorPlanExpanded = !_isFloorPlanExpanded;
+            });
+          },
+        ),
+        // Rooms (shown when Floor Plan is expanded)
+        if (_isFloorPlanExpanded)
+          ...floorPlan.rooms.map<Widget>((room) => _buildRoomNode(room)).toList(),
+      ],
+    );
+  }
+  
+  Widget _buildRoomNode(room) {
+    final isExpanded = _expandedRooms.contains(room.id);
+    // Filter out corners from walls
+    final actualWalls = room.walls.where((wall) => 
+      wall.type != MeasurementType.corner &&
+      !(wall.label?.toLowerCase().contains('corner') ?? false) &&
+      wall.metadata?['source'] != 'floor_polygon'
+    ).toList();
+    final wallsCount = actualWalls.length;
+    final doorsCount = room.doors.length;
+    final windowsCount = room.windows.length;
+    final openingsCount = room.openings.length;
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _buildFlatNode(
+          icon: Icons.home_outlined,
+          title: room.name,
+          isExpanded: isExpanded,
+          onTap: () {
+            setState(() {
+              if (isExpanded) {
+                _expandedRooms.remove(room.id);
+              } else {
+                _expandedRooms.add(room.id);
+              }
+            });
+          },
+        ),
+        // Room content (shown when room is expanded)
+        if (isExpanded) ...[
+          // Walls section (expandable)
+          _buildFlatSectionNode(
+            roomId: room.id,
+            sectionKey: '${room.id}_walls',
+            icon: Icons.fence_sharp,
+            title: 'Walls',
+            count: wallsCount,
+            children: actualWalls.map<Widget>((wall) => _buildFlatItemNode(
+              icon: Icons.border_vertical,
+              title: wall.label ?? 'Wall ${wall.id.substring(0, 8)}',
+              subtitle: _getWallMeasurement(wall),
+            )).toList(),
+          ),
+          // Doors section (expandable)
+          _buildFlatSectionNode(
+            roomId: room.id,
+            sectionKey: '${room.id}_doors',
+            icon: Icons.door_front_door,
+            title: 'Doors',
+            count: doorsCount,
+            children: room.doors.map<Widget>((door) => _buildFlatItemNode(
+              icon: Icons.door_front_door,
+              title: door.label ?? 'Door ${door.id.substring(0, 8)}',
+              subtitle: _getDoorMeasurement(door),
+            )).toList(),
+          ),
+          // Windows section (expandable)
+          _buildFlatSectionNode(
+            roomId: room.id,
+            sectionKey: '${room.id}_windows',
+            icon: Icons.window,
+            title: 'Windows',
+            count: windowsCount,
+            children: room.windows.map<Widget>((window) => _buildFlatItemNode(
+              icon: Icons.window,
+              title: window.label ?? 'Window ${window.id.substring(0, 8)}',
+              subtitle: _getWindowMeasurement(window),
+            )).toList(),
+          ),
+          // Openings section (not expandable)
+          if (openingsCount > 0)
+            _buildFlatNode(
+              icon: Icons.open_in_new,
+              title: 'Openings ($openingsCount)',
+              isExpanded: false,
+              onTap: () {},
+            ),
+        ],
+      ],
+    );
+  }
+  
+  String _getWallMeasurement(wall) {
+    final width = wall.dimensions?['width']?.toDouble() ?? 0.0;
+    return width > 0 ? '${width.toStringAsFixed(2)}m' : 'N/A';
+  }
+  
+  String _getDoorMeasurement(door) {
+    final width = door.dimensions?['width']?.toDouble() ?? 0.0;
+    final height = door.dimensions?['height']?.toDouble() ?? 0.0;
+    if (width > 0 && height > 0) {
+      return '${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m';
+    } else if (width > 0) {
+      return '${width.toStringAsFixed(2)}m';
+    }
+    return 'N/A';
+  }
+  
+  String _getWindowMeasurement(window) {
+    final width = window.dimensions?['width']?.toDouble() ?? 0.0;
+    final height = window.dimensions?['height']?.toDouble() ?? 0.0;
+    if (width > 0 && height > 0) {
+      return '${width.toStringAsFixed(2)}m × ${height.toStringAsFixed(2)}m';
+    } else if (width > 0) {
+      return '${width.toStringAsFixed(2)}m';
+    }
+    return 'N/A';
+  }
+  
+  Widget _buildFlatNode({
+    required IconData icon,
+    required String title,
+    required bool isExpanded,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: Colors.grey.shade700),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade900,
+                ),
+              ),
+            ),
+            Icon(
+              isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+              size: 20,
+              color: Colors.grey.shade600,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildFlatSectionNode({
+    required String roomId,
+    required String sectionKey,
+    required IconData icon,
+    required String title,
+    required int count,
+    required List<Widget> children,
+  }) {
+    final isExpanded = _expandedSections.contains(sectionKey);
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              if (isExpanded) {
+                _expandedSections.remove(sectionKey);
+              } else {
+                _expandedSections.add(sectionKey);
+              }
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: Colors.grey.shade700),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '$title ($count)',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.grey.shade900,
+                    ),
+                  ),
+                ),
+                Icon(
+                  isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                  size: 20,
+                  color: Colors.grey.shade600,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (isExpanded && children.isNotEmpty)
+          ...children,
+      ],
+    );
+  }
+  
+  Widget _buildFlatItemNode({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: Colors.grey.shade600),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: Colors.grey.shade800,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -455,6 +1317,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     setState(() {
       _is3DView = false;
       _isPaintView = false;
+      _showSidePanel = false; // Close side panel when switching views
     });
   }
 
@@ -462,6 +1325,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     setState(() {
       _is3DView = true;
       _isPaintView = false;
+      _showSidePanel = false; // Close side panel when switching views
     });
   }
 
@@ -469,6 +1333,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
     setState(() {
       _is3DView = false;
       _isPaintView = true;
+      _showSidePanel = false; // Close side panel when switching views
     });
   }
 
@@ -704,100 +1569,6 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
       debugPrint('🔍 USDZ Search Error: $e');
       return null;
     }
-  }
-
-  // Removed unused _getBundlePath, _getIOSBundlePath, and _resolveFlutterAssetPath methods
-
-
-  void _showViewOptions() {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (BuildContext context, StateSetter setModalState) {
-          return Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'View Options',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                
-                // Measurement Unit Toggle
-                ListTile(
-                  title: const Text('Measurement Unit'),
-                  subtitle: Text(_measurementUnit.displayName),
-                  trailing: SegmentedButton<MeasurementUnit>(
-                    segments: const [
-                      ButtonSegment(
-                        value: MeasurementUnit.imperial,
-                        label: Text('Feet'),
-                        icon: Icon(Icons.straighten, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: MeasurementUnit.metric,
-                        label: Text('Meters'),
-                        icon: Icon(Icons.square_foot, size: 16),
-                      ),
-                    ],
-                    selected: {_measurementUnit},
-                    onSelectionChanged: (Set<MeasurementUnit> newSelection) async {
-                      final newUnit = newSelection.first;
-                      await PreferencesService.setMeasurementUnit(newUnit);
-                      setState(() {
-                        _measurementUnit = newUnit;
-                      });
-                      setModalState(() {
-                        _measurementUnit = newUnit;
-                      });
-                    },
-                  ),
-                ),
-                const Divider(),
-                
-                SwitchListTile(
-                  title: const Text('Show Measurements'),
-                  subtitle: const Text('Display dimension labels'),
-                  value: _showMeasurements,
-                  onChanged: (value) {
-                    setState(() => _showMeasurements = value);
-                    setModalState(() => _showMeasurements = value);
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Show Labels'),
-                  subtitle: const Text('Display room and feature labels'),
-                  value: _showLabels,
-                  onChanged: (value) {
-                    setState(() => _showLabels = value);
-                    setModalState(() => _showLabels = value);
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Auto-Rotate'),
-                  subtitle: const Text('Align floor plan with compass North'),
-                  value: _autoRotate,
-                  onChanged: (value) {
-                    setState(() => _autoRotate = value);
-                    setModalState(() => _autoRotate = value);
-                  },
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
   }
 
   void _navigateToDetails(FloorPlan floorPlan) {

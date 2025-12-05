@@ -33,8 +33,18 @@ class FloorPlanTheme {
   final double interiorWallThickness;
   final double doorThickness;
   final double windowThickness;
+  final double openingThickness;
   final double measurementLineWidth;
   final double cornerRadius;
+  final double doorHandleRadius;
+  final double doorSwingLineWidth;
+  final double measurementTickLength;
+  final double measurementOffset;
+  final double labelPadding;
+  final double labelSpacing;
+  final double viewPadding;
+  final double gridLineWidth;
+  final double floorBorderWidth;
   
   // Typography
   final String fontFamily;
@@ -48,6 +58,9 @@ class FloorPlanTheme {
   final Color shadowColor;
   final double shadowBlur;
   final Offset shadowOffset;
+  
+  // Feature labels
+  final bool showFeatureLabels;
 
   const FloorPlanTheme({
     // Wall colors
@@ -56,9 +69,9 @@ class FloorPlanTheme {
     this.wallFillColor = const Color(0xFF000000),
     
     // Feature colors
-    this.doorColor = const Color(0xFF0984E3),
-    this.doorOpenColor = const Color(0xFF00B894),
-    this.doorClosedColor = const Color(0xFFE17055),
+    this.doorColor = const Color(0x800984E3),
+    this.doorOpenColor = const Color(0x8000B894),
+    this.doorClosedColor = const Color(0x80E17055),
     this.windowColor = const Color(0xFF74B9FF),
     this.openingColor = const Color(0xFFFDCB6E),
     
@@ -81,8 +94,18 @@ class FloorPlanTheme {
     this.interiorWallThickness = 3.0,
     this.doorThickness = 2.5,
     this.windowThickness = 2.5,
+    this.openingThickness = 2.5,
     this.measurementLineWidth = 1.2,
     this.cornerRadius = 2.0,
+    this.doorHandleRadius = 2.5,
+    this.doorSwingLineWidth = 1.5,
+    this.measurementTickLength = 6.0,
+    this.measurementOffset = 20.0,
+    this.labelPadding = 12.0,
+    this.labelSpacing = 4.0,
+    this.viewPadding = 60.0,
+    this.gridLineWidth = 0.5,
+    this.floorBorderWidth = 1.0,
     
     // Typography
     this.fontFamily = 'SF Pro Display',
@@ -96,6 +119,9 @@ class FloorPlanTheme {
     this.shadowColor = const Color(0x1A000000),
     this.shadowBlur = 8.0,
     this.shadowOffset = const Offset(0, 2),
+    
+    // Feature labels
+    this.showFeatureLabels = false,
   });
 
   /// Light theme - clean white background (default)
@@ -198,8 +224,18 @@ class FloorPlanTheme {
     double? interiorWallThickness,
     double? doorThickness,
     double? windowThickness,
+    double? openingThickness,
     double? measurementLineWidth,
     double? cornerRadius,
+    double? doorHandleRadius,
+    double? doorSwingLineWidth,
+    double? measurementTickLength,
+    double? measurementOffset,
+    double? labelPadding,
+    double? labelSpacing,
+    double? viewPadding,
+    double? gridLineWidth,
+    double? floorBorderWidth,
     String? fontFamily,
     double? roomLabelFontSize,
     double? areaFontSize,
@@ -209,6 +245,7 @@ class FloorPlanTheme {
     Color? shadowColor,
     double? shadowBlur,
     Offset? shadowOffset,
+    bool? showFeatureLabels,
   }) {
     return FloorPlanTheme(
       exteriorWallColor: exteriorWallColor ?? this.exteriorWallColor,
@@ -231,8 +268,18 @@ class FloorPlanTheme {
       interiorWallThickness: interiorWallThickness ?? this.interiorWallThickness,
       doorThickness: doorThickness ?? this.doorThickness,
       windowThickness: windowThickness ?? this.windowThickness,
+      openingThickness: openingThickness ?? this.openingThickness,
       measurementLineWidth: measurementLineWidth ?? this.measurementLineWidth,
       cornerRadius: cornerRadius ?? this.cornerRadius,
+      doorHandleRadius: doorHandleRadius ?? this.doorHandleRadius,
+      doorSwingLineWidth: doorSwingLineWidth ?? this.doorSwingLineWidth,
+      measurementTickLength: measurementTickLength ?? this.measurementTickLength,
+      measurementOffset: measurementOffset ?? this.measurementOffset,
+      labelPadding: labelPadding ?? this.labelPadding,
+      labelSpacing: labelSpacing ?? this.labelSpacing,
+      viewPadding: viewPadding ?? this.viewPadding,
+      gridLineWidth: gridLineWidth ?? this.gridLineWidth,
+      floorBorderWidth: floorBorderWidth ?? this.floorBorderWidth,
       fontFamily: fontFamily ?? this.fontFamily,
       roomLabelFontSize: roomLabelFontSize ?? this.roomLabelFontSize,
       areaFontSize: areaFontSize ?? this.areaFontSize,
@@ -242,6 +289,7 @@ class FloorPlanTheme {
       shadowColor: shadowColor ?? this.shadowColor,
       shadowBlur: shadowBlur ?? this.shadowBlur,
       shadowOffset: shadowOffset ?? this.shadowOffset,
+      showFeatureLabels: showFeatureLabels ?? this.showFeatureLabels,
     );
   }
 }
