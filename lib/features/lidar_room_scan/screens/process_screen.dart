@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:uuid/uuid.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../../models/floor_plan.dart';
 import '../../../../services/floor_plan_storage_service.dart';
 import '../../../../bloc/recent_floor_plans_bloc.dart';
@@ -834,19 +835,107 @@ class _ProcessScreenState extends State<ProcessScreen> {
           ? _titleController.text 
           : 'Scan ${DateTime.now().day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][DateTime.now().month - 1]} ${DateTime.now().year}';
       
-      // Save to recent plans with empty usdzFilePath (model not available yet - processing)
+      // Look for USDZ file in Documents/LiDAR/ directory
+      String? usdzFilePath = await _findLiDARUsdzFile();
+      
       await FloorPlanStorageService.addRecentPlan(
         id: scanId,
         name: scanName,
         createdAt: DateTime.now(),
-        jsonFilePath: widget.exportPath, // Store zip path for now
-        usdzFilePath: '', // Empty - model is processing
+        jsonFilePath: widget.exportPath,
+        usdzFilePath: usdzFilePath ?? '', // Use found USDZ path or empty
         source: FloorPlanSource.lidar,
       );
       
       debugPrint('💾 Saved scan to local database: $scanName');
+      if (usdzFilePath != null) {
+        debugPrint('💾 Found USDZ file: $usdzFilePath');
+      } else {
+        debugPrint('💾 No USDZ file found - will show Processing');
+      }
     } catch (e) {
       debugPrint('❌ Error saving to local database: $e');
+    }
+  }
+
+  Future<String?> _findLiDARUsdzFile() async {
+    try {
+      // Extract scan ID/timestamp from export path
+      // Export path format: /Documents/scan_1764816150.zip or /Documents/scan_1764816150
+      String scanId = '';
+      final exportPath = widget.exportPath;
+      
+      debugPrint('🔍 ProcessScreen: Export path: $exportPath');
+      
+      if (exportPath.endsWith('.zip')) {
+        // Extract from zip filename: scan_1764816150.zip -> scan_1764816150
+        final zipFileName = exportPath.split('/').last;
+        scanId = zipFileName.substring(0, zipFileName.length - 4);
+      } else {
+        // Extract folder name: scan_1764816150
+        scanId = exportPath.split('/').last;
+      }
+      
+      debugPrint('🔍 ProcessScreen: Extracted scan ID: $scanId');
+      debugPrint('🔍 ProcessScreen: Looking for LiDAR USDZ file with scan ID: $scanId');
+      
+      // Check Documents/LiDAR/scan_<timestamp>.usdz
+      final documentsDir = await getApplicationDocumentsDirectory();
+      final lidarDir = Directory('${documentsDir.path}/LiDAR');
+      
+      if (await lidarDir.exists()) {
+        final usdzFile = File('${lidarDir.path}/$scanId.usdz');
+        if (await usdzFile.exists()) {
+          debugPrint('✅ Found LiDAR USDZ file: ${usdzFile.path}');
+          return usdzFile.path;
+        } else {
+          debugPrint('⚠️ USDZ file not found at: ${usdzFile.path}');
+        }
+        
+        // Also try to find any USDZ file with matching timestamp pattern
+        final files = await lidarDir.list().toList();
+        for (final entity in files) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            final fileName = entity.path.split('/').last;
+            // Check if filename contains the scan ID
+            if (fileName.contains(scanId)) {
+              debugPrint('✅ Found matching LiDAR USDZ file: ${entity.path}');
+              return entity.path;
+            }
+          }
+        }
+      } else {
+        debugPrint('⚠️ LiDAR directory does not exist: ${lidarDir.path}');
+      }
+      
+      // Fallback: Look for most recent USDZ file in LiDAR directory
+      if (await lidarDir.exists()) {
+        final files = await lidarDir.list().toList();
+        final usdzFiles = <File>[];
+        for (final entity in files) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+            usdzFiles.add(entity);
+          }
+        }
+        
+        if (usdzFiles.isNotEmpty) {
+          // Sort by modification time, newest first
+          usdzFiles.sort((a, b) {
+            final aStat = a.statSync();
+            final bStat = b.statSync();
+            return bStat.modified.compareTo(aStat.modified);
+          });
+          
+          debugPrint('✅ Found most recent LiDAR USDZ file: ${usdzFiles.first.path}');
+          return usdzFiles.first.path;
+        }
+      }
+      
+      debugPrint('⚠️ No LiDAR USDZ file found');
+      return null;
+    } catch (e) {
+      debugPrint('❌ Error finding LiDAR USDZ file: $e');
+      return null;
     }
   }
 }

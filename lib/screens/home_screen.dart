@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:path_provider/path_provider.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_event.dart';
 import '../bloc/recent_floor_plans_bloc.dart';
@@ -24,7 +25,15 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+enum FloorPlanCategory {
+  lidar,
+  floorPlan,
+}
+
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  FloorPlanCategory _selectedCategory = FloorPlanCategory.lidar;
+  bool _shouldLoadModels = false; // Control when to start loading 3D models
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +43,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context.read<AppStateBloc>().add(const SetCurrentScreen(AppScreen.home));
       // Load recent floor plans when screen initializes
       context.read<RecentFloorPlansBloc>().add(const LoadRecentFloorPlans());
+      
+      // Start loading 3D models after UI is rendered (prevents initial freeze)
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          setState(() {
+            _shouldLoadModels = true;
+          });
+        }
+      });
     });
   }
 
@@ -286,6 +304,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   child: _buildHeader(),
                 ),
+                // Category filter
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: _buildCategoryFilter(),
+                ),
                 // Scrollable content
                 Expanded(
                   child: SingleChildScrollView(
@@ -343,6 +366,60 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCategoryFilter() {
+    return Row(
+      children: [
+        _buildCategoryButton(
+          category: FloorPlanCategory.lidar,
+          label: 'LiDAR',
+        ),
+        const SizedBox(width: 12),
+        _buildCategoryButton(
+          category: FloorPlanCategory.floorPlan,
+          label: 'Floor Plan',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryButton({
+    required FloorPlanCategory category,
+    required String label,
+  }) {
+    final isSelected = _selectedCategory == category;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedCategory = category;
+          });
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          decoration: BoxDecoration(
+            color: isSelected ? Colors.black : Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? Colors.black : Colors.grey.shade300,
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? Colors.white : Colors.black,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -543,6 +620,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // Removed _getModeDisplayName method
 
+  List<RecentFloorPlan> _filterPlansByCategory(List<RecentFloorPlan> plans) {
+    return plans.where((plan) {
+      switch (_selectedCategory) {
+        case FloorPlanCategory.lidar:
+          return plan.source == FloorPlanSource.lidar;
+        case FloorPlanCategory.floorPlan:
+          return plan.source == FloorPlanSource.roomPlan;
+      }
+    }).toList();
+  }
+
   void _addDebugLog(String message) {
     final timestamp = DateTime.now().toString().substring(11, 19);
     final logMessage = '[$timestamp] $message';
@@ -574,7 +662,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           );
         }
 
-        final recentPlans = state is RecentFloorPlansLoaded ? state.plans : [];
+        final allRecentPlans = state is RecentFloorPlansLoaded ? state.plans : <RecentFloorPlan>[];
+        
+        // Filter plans based on selected category
+        final recentPlans = _filterPlansByCategory(allRecentPlans);
 
             if (recentPlans.isEmpty) {
               // Responsive sizing: less on mobile, more on tablet
@@ -617,7 +708,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                         //SizedBox(height: isTablet ? 12 : 8),
                         Text(
-                          'No Projects Yet',
+                          _selectedCategory == FloorPlanCategory.lidar
+                              ? 'No LiDAR Scans Yet'
+                              : 'No Floor Plan Scans Yet',
                           style: TextStyle(
                             fontSize: isTablet ? 20 : 18,
                             fontWeight: FontWeight.w600,
@@ -656,14 +749,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               itemCount: recentPlans.length,
               itemBuilder: (context, index) {
-                return _buildRecentScanCard(recentPlans[index]);
+                final plan = recentPlans[index];
+                // Only start loading models after _shouldLoadModels is true
+                // Then load progressively with increasing delays
+                final delayMs = _shouldLoadModels ? (100 + (index * 100)) : 999999; // Large delay if not ready
+                return _buildRecentScanCard(plan, loadDelay: delayMs);
               },
             );
       },
     );
   }
 
-  Widget _buildRecentScanCard(RecentFloorPlan plan) {
+  Widget _buildRecentScanCard(RecentFloorPlan plan, {int loadDelay = 0}) {
     // Format date as "Date Month Year" (e.g., "15 Jun 2024" or "5 Nov 2024")
     final monthNames = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -695,7 +792,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     //height: 280,
                     width: double.infinity,
                     child: IgnorePointer(
-                      child: _build3DPreview(plan),
+                      child: _build3DPreview(plan, loadDelay: loadDelay),
                     ),
                   ),
                 ),
@@ -787,10 +884,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _build3DPreview(RecentFloorPlan plan) {
-    // First check if usdzFilePath is empty in the plan itself
-    if (plan.usdzFilePath.isEmpty) {
-      // Show Processing state if model path is not available
+  Widget _build3DPreview(RecentFloorPlan plan, {int loadDelay = 0}) {
+    // For non-LiDAR sources, if path is empty, show Processing immediately
+    if (plan.source != FloorPlanSource.lidar && plan.usdzFilePath.isEmpty) {
       return Container(
         decoration: BoxDecoration(
           color: Colors.grey.shade100,
@@ -818,9 +914,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     }
 
-    // Resolve USDZ file path
+    // If delay is very large (models not ready to load), show placeholder immediately
+    if (loadDelay > 10000) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+
+    // Load model with progressive delay to prevent initial freeze
+    // All items use delayed loading to spread the load over time
+    // Use a cached future key to prevent rebuilding
     return FutureBuilder<String?>(
-      future: _resolveUsdzPath(plan),
+      key: ValueKey('usdz_preview_${plan.id}_$loadDelay'),
+      future: Future.delayed(Duration(milliseconds: loadDelay), () => _resolveUsdzPath(plan)),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
@@ -852,7 +968,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Icon(
                   Icons.view_in_ar,
                   size: 32,
-                  color: Colors.grey.shade400,
+                  color: Colors.black,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -883,7 +999,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Icon(
                   Icons.view_in_ar,
                   size: 32,
-                  color: Colors.grey.shade400,
+                  color: Colors.black,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -934,31 +1050,160 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<String?> _resolveUsdzPath(RecentFloorPlan plan) async {
     try {
-      // If usdzFilePath is empty, return null immediately (model is processing)
+      // For LiDAR scans, always check Documents/LiDAR/ directory (even if stored path is empty)
+      if (plan.source == FloorPlanSource.lidar) {
+        // First, try the stored path if it's not empty
+        if (plan.usdzFilePath.isNotEmpty) {
+          // Check if it's already an absolute path
+          final file = File(plan.usdzFilePath);
+          if (await file.exists()) {
+            return file.path;
+          }
+          
+          // Try resolving as relative path
+          final resolvedPath = await FloorPlanStorageService.resolveStoredPath(plan.usdzFilePath);
+          if (resolvedPath != null && await File(resolvedPath).exists()) {
+            return resolvedPath;
+          }
+        }
+        
+        // Always check Documents/LiDAR/ directory for LiDAR scans (even if stored path was empty)
+        // Extract scan ID from JSON path (e.g., scan_1764816150 from scan_1764816150.zip)
+        String? scanId;
+        if (plan.jsonFilePath.isNotEmpty) {
+          final jsonPath = plan.jsonFilePath;
+          if (jsonPath.endsWith('.zip')) {
+            final zipFileName = jsonPath.split('/').last;
+            scanId = zipFileName.substring(0, zipFileName.length - 4);
+          } else {
+            scanId = jsonPath.split('/').last;
+          }
+        }
+        
+        if (scanId != null) {
+          try {
+            final documentsDir = await getApplicationDocumentsDirectory();
+            final lidarDir = Directory('${documentsDir.path}/LiDAR');
+            
+            if (await lidarDir.exists()) {
+              // Try exact match: scan_<timestamp>.usdz
+              final usdzFile = File('${lidarDir.path}/$scanId.usdz');
+              if (await usdzFile.exists()) {
+                return usdzFile.path;
+              }
+              
+              // Try to find any USDZ file with matching scan ID
+              final files = await lidarDir.list().toList();
+              for (final entity in files) {
+                if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+                  final fileName = entity.path.split('/').last;
+                  if (fileName.contains(scanId)) {
+                    return entity.path;
+                  }
+                }
+              }
+              
+              // Fallback: Get most recent USDZ file
+              final usdzFiles = <File>[];
+              for (final entity in files) {
+                if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+                  usdzFiles.add(entity);
+                }
+              }
+              
+              if (usdzFiles.isNotEmpty) {
+                usdzFiles.sort((a, b) {
+                  final aStat = a.statSync();
+                  final bStat = b.statSync();
+                  return bStat.modified.compareTo(aStat.modified);
+                });
+                
+                return usdzFiles.first.path;
+              }
+            }
+          } catch (e) {
+            // Silently handle errors to avoid performance impact
+          }
+        }
+        
+        return null;
+      }
+      
+      // For non-LiDAR sources, if path is empty, return null
       if (plan.usdzFilePath.isEmpty) {
         return null;
       }
       
-      if (plan.usdzFilePath.isNotEmpty) {
-        final resolvedPath = await FloorPlanStorageService.resolveStoredPath(plan.usdzFilePath);
-        if (resolvedPath != null && await File(resolvedPath).exists()) {
-          return resolvedPath;
-        }
+      // For non-LiDAR sources (RoomPlan, etc.), use the stored path and fallback
+      // Resolve the stored path
+      final resolvedPath = await FloorPlanStorageService.resolveStoredPath(plan.usdzFilePath);
+      if (resolvedPath != null && await File(resolvedPath).exists()) {
+        return resolvedPath;
       }
-      // Try fallback path only if usdzFilePath was not empty (legacy data)
+      
+      // Try fallback path only for non-LiDAR sources (legacy RoomPlan data)
       final fallbackPath = 'floor_plans/${plan.id}/model.usdz';
       final resolvedFallback = await FloorPlanStorageService.resolveStoredPath(fallbackPath);
       if (resolvedFallback != null && await File(resolvedFallback).exists()) {
         return resolvedFallback;
       }
+      
       return null;
     } catch (e) {
+      // Silently handle errors to avoid performance impact
       return null;
     }
   }
 
   Future<void> _loadAndViewFloorPlan(String floorPlanId) async {
+    // Navigate immediately without waiting for any operations
+    // This prevents blocking when background model loading is happening
     try {
+      // Get the recent floor plan info synchronously if possible, otherwise navigate immediately
+      final recentPlans = await FloorPlanStorageService.getRecentFloorPlans();
+      final recentPlan = recentPlans.firstWhere(
+        (plan) => plan.id == floorPlanId,
+        orElse: () => throw Exception('Floor plan not found in recent plans'),
+      );
+
+      // For LiDAR scans, navigate immediately without waiting for file checks
+      if (recentPlan.source == FloorPlanSource.lidar) {
+        // Create minimal floor plan immediately and navigate
+        final minimalFloorPlan = FloorPlan(
+          id: recentPlan.id,
+          name: recentPlan.name,
+          rooms: [], // Will be populated if JSON exists
+          totalArea: 0.0,
+          createdAt: recentPlan.createdAt,
+          updatedAt: recentPlan.createdAt,
+          source: recentPlan.source,
+          metadata: {
+            'jsonFilePath': recentPlan.jsonFilePath,
+            'usdzFilePath': recentPlan.usdzFilePath,
+            'hasJson': false, // Will be updated if JSON is found
+          },
+        );
+        
+        // Update app state and navigate immediately
+        if (mounted) {
+          context.read<AppStateBloc>().add(SetCurrentFloorPlan(minimalFloorPlan));
+          
+          // Navigate immediately - don't wait for anything
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const FloorPlanScreen(),
+            ),
+          );
+        }
+        
+        // Now check for JSON in the background and update if found
+        // This happens after navigation, so it doesn't block
+        _loadJsonInBackground(floorPlanId, recentPlan);
+        return;
+      }
+
+      // For non-LiDAR scans, show loading and check for JSON
       // Show loading indicator
       showDialog(
         context: context,
@@ -966,13 +1211,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context) => const Center(
           child: CircularProgressIndicator(),
         ),
-      );
-
-      // Get the recent floor plan info to get the JSON file path
-      final recentPlans = await FloorPlanStorageService.getRecentFloorPlans();
-      final recentPlan = recentPlans.firstWhere(
-        (plan) => plan.id == floorPlanId,
-        orElse: () => throw Exception('Floor plan not found in recent plans'),
       );
 
       _addDebugLog('🔍 ===== RECENT PLAN DEBUG INFO =====');
@@ -992,12 +1230,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ? await FloorPlanStorageService.resolveStoredPath(recentPlan.jsonFilePath)
           : null;
 
-      if (jsonFilePath == null || !await File(jsonFilePath).exists()) {
+      // Check if resolved path exists (could be ZIP or JSON file)
+      bool jsonFileExists = jsonFilePath != null && await File(jsonFilePath).exists();
+      
+      // Also check fallback location
+      if (!jsonFileExists) {
         _addDebugLog('📁 Stored JSON path missing or invalid, attempting fallback resolution…');
         final fallbackRelative = 'floor_plans/$floorPlanId/floorplan.json';
         final fallbackResolved = await FloorPlanStorageService.resolveStoredPath(fallbackRelative);
         if (fallbackResolved != null && await File(fallbackResolved).exists()) {
           jsonFilePath = fallbackResolved;
+          jsonFileExists = true;
           await FloorPlanStorageService.updateFloorPlanPaths(
             floorPlanId,
             fallbackResolved,
@@ -1006,9 +1249,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
       }
 
-      if (jsonFilePath == null || !await File(jsonFilePath).exists()) {
-        Navigator.of(context).pop();
-        _showErrorDialog('Floor plan JSON file could not be found. Please rescan or regenerate.');
+      // For non-LiDAR scans, check if JSON exists
+      if (!jsonFileExists) {
+        // For non-LiDAR scans without JSON, show error
+        if (mounted) {
+          Navigator.of(context).pop();
+          _showErrorDialog('Floor plan JSON file could not be found. Please rescan or regenerate.');
+        }
+        return;
+      }
+
+      // Ensure jsonFilePath is not null before loading
+      if (jsonFilePath == null) {
+        if (mounted) {
+          Navigator.of(context).pop();
+          _showErrorDialog('Floor plan JSON file path is invalid.');
+        }
         return;
       }
 
@@ -1073,6 +1329,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         );
       }
+    }
+  }
+
+  // Load JSON in background after navigation (for LiDAR scans)
+  Future<void> _loadJsonInBackground(String floorPlanId, RecentFloorPlan recentPlan) async {
+    try {
+      // Resolve JSON path to absolute location
+      String? jsonFilePath = recentPlan.jsonFilePath.isNotEmpty
+          ? await FloorPlanStorageService.resolveStoredPath(recentPlan.jsonFilePath)
+          : null;
+
+      // Check if resolved path exists (could be ZIP or JSON file)
+      bool jsonFileExists = jsonFilePath != null && await File(jsonFilePath).exists();
+      
+      // Also check fallback location
+      if (!jsonFileExists) {
+        final fallbackRelative = 'floor_plans/$floorPlanId/floorplan.json';
+        final fallbackResolved = await FloorPlanStorageService.resolveStoredPath(fallbackRelative);
+        if (fallbackResolved != null && await File(fallbackResolved).exists()) {
+          jsonFilePath = fallbackResolved;
+          jsonFileExists = true;
+        }
+      }
+
+      // If JSON exists, load it and update the floor plan
+      if (jsonFileExists && jsonFilePath != null && !jsonFilePath.endsWith('.zip')) {
+        final floorPlan = await FloorPlanStorageService.loadFloorPlanFromJsonPath(
+          jsonFilePath,
+          originalId: recentPlan.id,
+          originalName: recentPlan.name,
+          originalCreatedAt: recentPlan.createdAt,
+          originalSource: recentPlan.source,
+          usdzFilePath: recentPlan.usdzFilePath,
+        );
+        
+        if (floorPlan != null && mounted) {
+          // Update app state with the loaded floor plan
+          context.read<AppStateBloc>().add(SetCurrentFloorPlan(floorPlan));
+        }
+      }
+    } catch (e) {
+      // Silently handle errors - navigation already happened
+      debugPrint('Error loading JSON in background: $e');
     }
   }
 

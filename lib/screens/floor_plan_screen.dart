@@ -26,7 +26,7 @@ class FloorPlanScreen extends StatefulWidget {
 
 class _FloorPlanScreenState extends State<FloorPlanScreen> {
   bool _showMeasurements = true;
-  bool _showLabels = false; // Labels hidden by default - user can enable via settings
+  final bool _showLabels = false; // Labels hidden by default - user can enable via settings
   bool _showTotalArea = true; // Show total area by default
   bool _is3DView = false; // Start with 2D view
   bool _isPaintView = false; // Paint view for material customization
@@ -44,8 +44,8 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   
   // Tree structure state
   bool _isFloorPlanExpanded = true; // Floor Plan root expanded by default
-  Set<String> _expandedRooms = {}; // Set of expanded room IDs
-  Set<String> _expandedSections = {}; // Set of expanded section keys (roomId_section)
+  final Set<String> _expandedRooms = {}; // Set of expanded room IDs
+  final Set<String> _expandedSections = {}; // Set of expanded section keys (roomId_section)
   
   // Cache the USDZ path future to prevent continuous rebuilds
   String? _lastFloorPlanId;
@@ -56,6 +56,20 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   void initState() {
     super.initState();
     _loadPreferences();
+    
+    // Check if floor plan has JSON - if not, start with 3D view
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final floorPlan = context.read<AppStateBloc>().state.currentFloorPlan;
+      if (floorPlan != null) {
+        final hasJson = floorPlan.metadata?['hasJson'] != false && floorPlan.rooms.isNotEmpty;
+        if (!hasJson) {
+          setState(() {
+            _is3DView = true; // Start with 3D view if no JSON
+            _isPaintView = false;
+          });
+        }
+      }
+    });
   }
   
   @override
@@ -513,13 +527,6 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
             onPressed: () => Navigator.of(context).pop(),
             tooltip: 'Back to Home',
           ),
-          actions: [
-            IconButton(
-              onPressed: () => _navigateToDetails(floorPlan),
-              icon: const Icon(Icons.info_outline),
-              tooltip: 'Details',
-            ),
-          ],
         ),
         body: _buildFloorPlanView(floorPlan),
       ),
@@ -529,40 +536,80 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   }
 
   Widget _buildFloorPlanView(FloorPlan floorPlan) {
+    // Check if JSON is available
+    final hasJson = floorPlan.metadata?['hasJson'] != false && floorPlan.rooms.isNotEmpty;
+    
     return Column(
       children: [
-        // 2D/3D Toggle Buttons
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300),
+        // 2D/3D Toggle Buttons (only show if JSON is available)
+        if (hasJson)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildToggleButton('Floor Plan', !_is3DView && !_isPaintView, () => _switchTo2D()),
+                      _buildToggleButton('Room', _is3DView && !_isPaintView, () => _switchTo3D()),
+                      _buildToggleButton('Paint', _isPaintView, () => _switchToPaint()),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildToggleButton('Floor Plan', !_is3DView && !_isPaintView, () => _switchTo2D()),
-                    _buildToggleButton('Room', _is3DView && !_isPaintView, () => _switchTo3D()),
-                    _buildToggleButton('Paint', _isPaintView, () => _switchToPaint()),
-                  ],
+              ],
+            ),
+          )
+        else
+          // If no JSON, show only 3D view button
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildToggleButton('Room', _is3DView, () => _switchTo3D()),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         
         // Floor plan view
         Expanded(
-          child: _isPaintView
-            ? _buildPaintView(floorPlan)
-            : (_is3DView 
-              ? _build3DView(floorPlan)
-              : _build2DView(floorPlan)),
+          child: () {
+            // Check if JSON is available
+            final hasJson = floorPlan.metadata?['hasJson'] != false && floorPlan.rooms.isNotEmpty;
+            
+            // If no JSON, force 3D view
+            if (!hasJson) {
+              return _build3DView(floorPlan);
+            }
+            
+            // If JSON is available, show selected view
+            if (_isPaintView) {
+              return _buildPaintView(floorPlan);
+            } else if (_is3DView) {
+              return _build3DView(floorPlan);
+            } else {
+              return _build2DView(floorPlan);
+            }
+          }(),
         ),
         
         // Stats bar
@@ -889,7 +936,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
               _showMeasurements = value;
             });
           },
-          activeColor: Colors.black,
+          activeThumbColor: Colors.black,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         ),
         
@@ -902,7 +949,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
               _showTotalArea = value;
             });
           },
-          activeColor: Colors.black,
+          activeThumbColor: Colors.black,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         ),
         
@@ -997,7 +1044,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         ),
         // Rooms (shown when Floor Plan is expanded)
         if (_isFloorPlanExpanded)
-          ...floorPlan.rooms.map<Widget>((room) => _buildRoomNode(room)).toList(),
+          ...floorPlan.rooms.map<Widget>((room) => _buildRoomNode(room)),
       ],
     );
   }
@@ -1242,41 +1289,35 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
   }
 
   Widget _build3DView(FloorPlan floorPlan) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      child: FutureBuilder<String?>(
-        // Use cached future to prevent continuous rebuilds
-        key: ValueKey('3d_view_future_${floorPlan.id}'),
-        future: _getCachedUsdzPath(floorPlan),
-        builder: (context, snapshot) {
-          // Show loading indicator while fetching USDZ path
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return SizedBox(
-              height: 400,
-              child: const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text(
-                      'Locating 3D model file...',
-                      style: TextStyle(fontSize: 16),
-                    ),
-                  ],
+    return FutureBuilder<String?>(
+      // Use cached future to prevent continuous rebuilds
+      key: ValueKey('3d_view_future_${floorPlan.id}'),
+      future: _getCachedUsdzPath(floorPlan),
+      builder: (context, snapshot) {
+        // Show loading indicator while fetching USDZ path
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text(
+                  'Locating 3D model file...',
+                  style: TextStyle(fontSize: 16),
                 ),
-              ),
-            );
-          }
-          
-          // Pass the USDZ path to the 3D widget
-          return FloorPlan3DWidget(
-            key: ValueKey('3d_widget_${floorPlan.id}_${snapshot.data}'),
-            floorPlan: floorPlan,
-            usdzFilePath: snapshot.data,
+              ],
+            ),
           );
-        },
-      ),
+        }
+        
+        // Pass the USDZ path to the 3D widget
+        return FloorPlan3DWidget(
+          key: ValueKey('3d_widget_${floorPlan.id}_${snapshot.data}'),
+          floorPlan: floorPlan,
+          usdzFilePath: snapshot.data,
+        );
+      },
     );
   }
 
@@ -1382,15 +1423,92 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
 
     debugPrint('🔍 Stored plan found: ${storedPlan != null}');
     debugPrint('🔍 Stored USDZ path: "${storedPlan?.usdzFilePath ?? 'null'}"');
+    debugPrint('🔍 Floor plan source: ${floorPlan.source}');
+
+    // For LiDAR scans, use the same logic as home screen - check Documents/LiDAR/ directory first
+    if (floorPlan.source == FloorPlanSource.lidar && storedPlan != null) {
+      debugPrint('🔍 LiDAR scan detected - checking Documents/LiDAR/ directory...');
+      
+      // Extract scan ID from JSON path (e.g., scan_1764816150 from scan_1764816150.zip)
+      String? scanId;
+      if (storedPlan.jsonFilePath.isNotEmpty) {
+        final jsonPath = storedPlan.jsonFilePath;
+        if (jsonPath.endsWith('.zip')) {
+          final zipFileName = jsonPath.split('/').last;
+          scanId = zipFileName.substring(0, zipFileName.length - 4);
+        } else {
+          scanId = jsonPath.split('/').last;
+        }
+      }
+      
+      if (scanId != null) {
+        try {
+          final documentsDir = await getApplicationDocumentsDirectory();
+          final lidarDir = Directory('${documentsDir.path}/LiDAR');
+          
+          if (await lidarDir.exists()) {
+            // Try exact match: scan_<timestamp>.usdz
+            final usdzFile = File('${lidarDir.path}/$scanId.usdz');
+            if (await usdzFile.exists()) {
+              debugPrint('🔍 USDZ Resolution: ✅ Found in LiDAR directory: ${usdzFile.path}');
+              return usdzFile.path;
+            }
+            
+            // Try to find any USDZ file with matching scan ID
+            final files = await lidarDir.list().toList();
+            for (final entity in files) {
+              if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+                final fileName = entity.path.split('/').last;
+                if (fileName.contains(scanId)) {
+                  debugPrint('🔍 USDZ Resolution: ✅ Found matching LiDAR USDZ: ${entity.path}');
+                  return entity.path;
+                }
+              }
+            }
+            
+            // Fallback: Get most recent USDZ file
+            final usdzFiles = <File>[];
+            for (final entity in files) {
+              if (entity is File && entity.path.toLowerCase().endsWith('.usdz')) {
+                usdzFiles.add(entity);
+              }
+            }
+            
+            if (usdzFiles.isNotEmpty) {
+              usdzFiles.sort((a, b) {
+                final aStat = a.statSync();
+                final bStat = b.statSync();
+                return bStat.modified.compareTo(aStat.modified);
+              });
+              
+              debugPrint('🔍 USDZ Resolution: ✅ Using most recent LiDAR USDZ: ${usdzFiles.first.path}');
+              return usdzFiles.first.path;
+            }
+          }
+        } catch (e) {
+          debugPrint('🔍 ❌ Error checking LiDAR directory: $e');
+        }
+      }
+      
+      // If stored path is an absolute path to Documents/LiDAR/, try it directly
+      if (storedPlan.usdzFilePath.isNotEmpty) {
+        final file = File(storedPlan.usdzFilePath);
+        if (await file.exists()) {
+          debugPrint('🔍 USDZ Resolution: ✅ Found at stored absolute path: ${file.path}');
+          return file.path;
+        }
+      }
+    }
 
     // PRIORITY 2: Use the stored floor plan's USDZ path (from floor_plans/{id}/model.usdz)
+    // Only for non-LiDAR sources
     final metadataUsdz = floorPlan.metadata?['usdzFilePath'] as String?;
     debugPrint('🔍 Metadata USDZ path: "$metadataUsdz"');
     
     final candidatePaths = <String?>[
       storedPlan?.usdzFilePath,  // First: stored path from SharedPreferences
       metadataUsdz,              // Second: path from floor plan metadata
-      'floor_plans/${floorPlan.id}/model.usdz',  // Third: standard location
+      'floor_plans/${floorPlan.id}/model.usdz',  // Third: standard location (only for non-LiDAR)
     ];
 
     debugPrint('🔍 Checking candidate paths:');
@@ -1435,6 +1553,7 @@ class _FloorPlanScreenState extends State<FloorPlanScreen> {
         return foundUsdz;
       }
     }
+
 
     // PRIORITY 4: Fall back to RoomPlanService ONLY if this IS the current/latest scan
     // Check if the floor plan ID matches what RoomPlan has stored

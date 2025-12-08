@@ -122,7 +122,7 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
 
   Widget _build3DView() {
     return Container(
-      color: Colors.grey.shade100,
+      color: Colors.white,
       child: Stack(
         children: [
           // Native SceneKit Viewer (reusing existing viewer)

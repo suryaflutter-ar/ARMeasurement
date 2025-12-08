@@ -112,10 +112,14 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
 
   @override
   Widget build(BuildContext context) {
+    // Use same background color as 2D floor plan
+    final backgroundColor = Theme.of(context).brightness == Brightness.dark 
+        ? const Color(0xFF1A1A2E) 
+        : const Color(0xFFF8F9FA);
+    
     if (_isLoading) {
       return Container(
-        height: 500,
-        color: Colors.grey.shade50,
+        color: backgroundColor,
         child: const Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -134,8 +138,7 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
 
     if (_errorMessage != null) {
       return Container(
-        height: 500,
-        color: Colors.grey.shade50,
+        color: backgroundColor,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -166,14 +169,14 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
       );
     }
 
-    return _build3DView();
+    return _build3DView(backgroundColor);
   }
 
-  Widget _build3DView() {
+  Widget _build3DView(Color backgroundColor) {
     return Container(
-      height: 500,
-      color: Colors.grey.shade100,
+      color: Colors.white,
       child: Stack(
+        fit: StackFit.expand,
         children: [
           // Native SceneKit Viewer (same as paint widget)
           // IMPORTANT: Use unique key to force recreation when path changes

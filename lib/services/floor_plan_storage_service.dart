@@ -16,6 +16,7 @@ class FloorPlanStorageService {
     required String planId,
     String? jsonSourcePath,
     String? usdzSourcePath,
+    bool shouldSearchForUsdz = true,
   }) async {
     debugPrint('💾 PersistAssets: Starting for plan $planId');
     debugPrint('💾 PersistAssets: JSON source: "$jsonSourcePath"');
@@ -68,15 +69,21 @@ class FloorPlanStorageService {
         debugPrint('💾 PersistAssets: ❌ Could not resolve USDZ path');
       }
     } else {
-      debugPrint('💾 PersistAssets: ⚠️ USDZ source path is null/empty - searching for USDZ...');
+      debugPrint('💾 PersistAssets: ⚠️ USDZ source path is null/empty');
       
-      // Try to find USDZ file near the JSON file
-      if (jsonSourcePath != null && jsonSourcePath.isNotEmpty) {
-        final foundUsdz = await _searchForUsdzFile(jsonSourcePath, planDir.path);
-        if (foundUsdz != null) {
-          usdzRelative = _relativePathFromDocuments(docsPath, foundUsdz);
-          debugPrint('💾 PersistAssets: ✅ Found and copied USDZ: $usdzRelative');
+      // Only search for USDZ file if allowed (not for LiDAR scans with empty path)
+      if (shouldSearchForUsdz) {
+        debugPrint('💾 PersistAssets: Searching for USDZ file...');
+        // Try to find USDZ file near the JSON file
+        if (jsonSourcePath != null && jsonSourcePath.isNotEmpty) {
+          final foundUsdz = await _searchForUsdzFile(jsonSourcePath, planDir.path);
+          if (foundUsdz != null) {
+            usdzRelative = _relativePathFromDocuments(docsPath, foundUsdz);
+            debugPrint('💾 PersistAssets: ✅ Found and copied USDZ: $usdzRelative');
+          }
         }
+      } else {
+        debugPrint('💾 PersistAssets: ⚠️ Skipping USDZ search (LiDAR scan with empty path - processing)');
       }
     }
     
@@ -281,6 +288,7 @@ class FloorPlanStorageService {
       debugPrint('💾 FloorPlanStorage: ===== SAVING FLOOR PLAN =====');
       debugPrint('💾 FloorPlanStorage: Floor Plan ID: ${floorPlan.id}');
       debugPrint('💾 FloorPlanStorage: Floor Plan Name: ${floorPlan.name}');
+      debugPrint('💾 FloorPlanStorage: Floor Plan Source: ${floorPlan.source}');
       debugPrint('💾 FloorPlanStorage: JSON File Path: $jsonFilePath');
       debugPrint('💾 FloorPlanStorage: USDZ File Path: $usdzFilePath');
       debugPrint('💾 FloorPlanStorage: JSON Path is null: ${jsonFilePath == null}');
@@ -288,12 +296,17 @@ class FloorPlanStorageService {
       debugPrint('💾 FloorPlanStorage: USDZ Path is null: ${usdzFilePath == null}');
       debugPrint('💾 FloorPlanStorage: USDZ Path is empty: ${usdzFilePath?.isEmpty ?? true}');
       
+      // For LiDAR scans, don't search for USDZ files if the path is empty (means processing)
+      // Only use the provided usdzFilePath if it's not empty
+      final shouldSearchForUsdz = floorPlan.source != FloorPlanSource.lidar || (usdzFilePath != null && usdzFilePath.isNotEmpty);
+      
       // Get the application documents directory
       // Persist assets into app sandbox structure to ensure stability across launches
       final persistedPaths = await _persistPlanAssets(
         planId: floorPlan.id,
         jsonSourcePath: jsonFilePath,
         usdzSourcePath: usdzFilePath,
+        shouldSearchForUsdz: shouldSearchForUsdz,
       );
 
       final finalJsonPath = persistedPaths.jsonPath;
@@ -468,7 +481,7 @@ class FloorPlanStorageService {
       debugPrint('💾 FloorPlanStorage: Found ${recentPlans.length} recent floor plans');
       for (int i = 0; i < recentPlans.length; i++) {
         final plan = recentPlans[i];
-        debugPrint('💾 FloorPlanStorage: Plan $i - ID: ${plan.id}, Name: ${plan.name}, JSON Path: "${plan.jsonFilePath}", Source: ${plan.source}');
+        debugPrint('💾 FloorPlanStorage: Plan $i - ID: ${plan.id}, Name: ${plan.name}, JSON Path: "${plan.jsonFilePath}", USDZ Path: "${plan.usdzFilePath}", Source: ${plan.source}');
       }
       return recentPlans;
     } catch (e) {
