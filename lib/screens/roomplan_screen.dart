@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/app_state_bloc.dart';
 import '../bloc/app_state_event.dart';
+import '../bloc/recent_floor_plans_bloc.dart';
+import '../bloc/recent_floor_plans_event.dart';
 import '../services/roomplan_service.dart';
 import '../services/floor_plan_storage_service.dart';
 import '../services/floor_plan_cleaner_service.dart';
@@ -186,6 +188,10 @@ class _RoomPlanScreenState extends State<RoomPlanScreen> {
       );
       if (saved) {
         _addDebugLog('✅ Floor plan saved successfully with JSON path');
+        // Refresh recent floor plans bloc to update home screen
+        if (mounted) {
+          context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+        }
       } else {
         _addDebugLog('⚠️ Failed to save floor plan to storage');
       }

@@ -580,11 +580,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Save to recent scans storage
       final jsonPath = floorPlan.metadata?['jsonFilePath'] as String? ?? '';
       final usdzPath = floorPlan.metadata?['usdzFilePath'] as String? ?? '';
-      await FloorPlanStorageService.saveFloorPlan(
+      final saved = await FloorPlanStorageService.saveFloorPlan(
         floorPlan,
         jsonFilePath: jsonPath,
         usdzFilePath: usdzPath,
       );
+      
+      // Refresh recent floor plans bloc to update home screen
+      if (saved && mounted) {
+        context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+      }
       
       // Hide loading indicator
       if (mounted) {
@@ -597,7 +602,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             builder: (context) => const FloorPlanScreen(),
             settings: const RouteSettings(name: '/floor-plan'),
           ),
-        );
+        ).then((_) {
+          // Refresh recent floor plans when returning from floor plan screen
+          if (mounted) {
+            context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+          }
+        });
       }
     } catch (e) {
       // Hide loading indicator
@@ -1315,7 +1325,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           MaterialPageRoute(
             builder: (context) => const FloorPlanScreen(),
           ),
-        );
+        ).then((_) {
+          // Refresh recent floor plans when returning from floor plan screen
+          if (mounted) {
+            context.read<RecentFloorPlansBloc>().add(const RefreshRecentFloorPlans());
+          }
+        });
       }
     } catch (e) {
       // Hide loading indicator
