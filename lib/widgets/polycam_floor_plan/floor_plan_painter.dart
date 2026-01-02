@@ -143,6 +143,11 @@ class FloorPlanPainter extends CustomPainter {
       _drawAllMeasurements(canvas);
     }
 
+    // 6. Draw overall bounding box dimensions (4 sides)
+    if (showMeasurements) {
+      _drawBoundingBoxMeasurements(canvas);
+    }
+
     // Restore canvas state
     canvas.restore();
   }
@@ -447,7 +452,6 @@ class FloorPlanPainter extends CustomPainter {
   void _drawDoor(Canvas canvas, WallFeature door, FloorRoom room) {
     final position = _toScreen(door.position);
     final width = door.width * _basePixelsPerMeter;
-    final leafThickness = theme.doorThickness * 4;  // Canvas transform handles scaling
 
     // Find the wall angle for this door
     final wallAngle = _findWallAngleForFeature(door, room);
@@ -456,138 +460,68 @@ class FloorPlanPainter extends CustomPainter {
     canvas.translate(position.dx, position.dy);
     canvas.rotate(wallAngle);
 
-    // Door color based on state - use different colors for open/closed
-    final doorColor = door.isOpen ? theme.doorOpenColor : theme.doorClosedColor;
     final doorPaint = Paint()
-      ..color = doorColor
+      ..color = theme.doorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.doorThickness  // Canvas transform handles scaling
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = theme.doorThickness
+      ..strokeCap = StrokeCap.butt;
 
     final doorFillPaint = Paint()
-      ..color = doorColor.withOpacity(0.3)
+      ..color = theme.doorColor.withValues(alpha: 0.2)
       ..style = PaintingStyle.fill;
 
     // Draw door opening (gap in wall)
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness + 2;  // Canvas transform handles scaling
+      ..strokeWidth = theme.exteriorWallThickness + 2;
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
       gapPaint,
     );
 
-    if (door.isOpen) {
-      // === OPEN DOOR: Show door leaf at 90° angle with swing arc ===
-      
-      // Determine hinge position based on swing direction
-      final hingeX = door.doorSwing == DoorSwing.left ? -width / 2 : width / 2;
-      final swingDirection = door.doorSwing == DoorSwing.left ? 1.0 : -1.0;
-      
-      // Draw door swing arc (quarter circle)
-      if (door.doorSwing != DoorSwing.sliding && door.doorSwing != DoorSwing.none) {
-        _drawDoorSwing(canvas, door, width);
-      }
-      
-      // Draw door leaf at 90° angle (perpendicular to wall)
-      final leafEndX = hingeX;
-      final leafEndY = swingDirection * width * 0.9;  // 90% of door width
-      
-      // Door leaf line
-      final leafPaint = Paint()
-        ..color = doorColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = leafThickness
-        ..strokeCap = StrokeCap.round;
-      
-      canvas.drawLine(
-        Offset(hingeX, 0),
-        Offset(leafEndX, leafEndY),
-        leafPaint,
-      );
-      
-      // Draw door handle on the open leaf
-      final handleY = swingDirection * width * 0.7;
-      canvas.drawCircle(Offset(hingeX, handleY), theme.doorHandleRadius, doorPaint);
-      
-    } else {
-      // === CLOSED DOOR: Show door leaf flush with wall (as rectangle) ===
-      
-      // Draw door leaf as rectangle centered on opening
-      final doorRect = Rect.fromCenter(
-        center: Offset.zero,
-        width: width,
-        height: leafThickness,
-      );
-      canvas.drawRect(doorRect, doorFillPaint);
-      canvas.drawRect(doorRect, doorPaint);
+    // Draw door symbol (two parallel lines with fill) - same style as windows
+    final halfWidth = width / 2;
+    final lineSpacing = theme.exteriorWallThickness * 0.4;
 
-      // Draw door handle centered
-      final handleOffset = door.doorSwing == DoorSwing.left 
-          ? Offset(-width * 0.35, 0)
-          : Offset(width * 0.35, 0);
-      canvas.drawCircle(handleOffset, theme.doorHandleRadius, doorPaint);
-    }
+    // Outer lines
+    canvas.drawLine(
+      Offset(-halfWidth, -lineSpacing),
+      Offset(halfWidth, -lineSpacing),
+      doorPaint,
+    );
+    canvas.drawLine(
+      Offset(-halfWidth, lineSpacing),
+      Offset(halfWidth, lineSpacing),
+      doorPaint,
+    );
+
+    // Door fill
+    final doorRect = Rect.fromLTRB(
+      -halfWidth, -lineSpacing,
+      halfWidth, lineSpacing,
+    );
+    canvas.drawRect(doorRect, doorFillPaint);
 
     canvas.restore();
+
+    // Draw measurement for door width
+    if (showMeasurements) {
+      _drawFeatureMeasurement(canvas, door, room, width);
+    }
   }
 
-  void _drawDoorSwing(Canvas canvas, WallFeature door, double width) {
-    final swingRadius = width * 0.85;
-    final swingPaint = Paint()
-      ..color = theme.doorColor.withOpacity(0.4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.doorSwingLineWidth;
+  /// Draw measurement label for a feature (door, window, opening)
+  void _drawFeatureMeasurement(Canvas canvas, WallFeature feature, FloorRoom room, double screenWidth) {
+    final position = _toScreen(feature.position);
+    final wallAngle = _findWallAngleForFeature(feature, room);
 
-    // Determine swing direction
-    double startAngle, sweepAngle;
-    if (door.doorSwing == DoorSwing.left) {
-      startAngle = -math.pi / 2;
-      sweepAngle = math.pi / 2;
-    } else if (door.doorSwing == DoorSwing.double_door) {
-      // Draw both sides
-      canvas.drawArc(
-        Rect.fromCenter(
-          center: Offset(-width / 2, 0),
-          width: swingRadius * 2,
-          height: swingRadius * 2,
-        ),
-        -math.pi / 2,
-        -math.pi / 2,
-        false,
-        swingPaint,
-      );
-      canvas.drawArc(
-        Rect.fromCenter(
-          center: Offset(width / 2, 0),
-          width: swingRadius * 2,
-          height: swingRadius * 2,
-        ),
-        -math.pi / 2,
-        math.pi / 2,
-        false,
-        swingPaint,
-      );
-      return;
-    } else {
-      startAngle = -math.pi / 2;
-      sweepAngle = -math.pi / 2;
-    }
+    // Format measurement
+    final formattedWidth = UnitConverter.formatMeasurement(feature.width, measurementUnit, decimals: 2);
 
-    final hingeX = door.doorSwing == DoorSwing.left ? -width / 2 : width / 2;
-    canvas.drawArc(
-      Rect.fromCenter(
-        center: Offset(hingeX, 0),
-        width: swingRadius * 2,
-        height: swingRadius * 2,
-      ),
-      startAngle,
-      sweepAngle,
-      false,
-      swingPaint,
-    );
+    // Draw measurement at exact center of the feature
+    _drawMeasurementLabel(canvas, position, formattedWidth, wallAngle);
   }
 
   void _drawWindows(Canvas canvas, FloorRoom room) {
@@ -608,7 +542,7 @@ class FloorPlanPainter extends CustomPainter {
     final windowPaint = Paint()
       ..color = theme.windowColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.windowThickness  // Canvas transform handles scaling
+      ..strokeWidth = theme.windowThickness
       ..strokeCap = StrokeCap.butt;
 
     final windowFillPaint = Paint()
@@ -619,16 +553,16 @@ class FloorPlanPainter extends CustomPainter {
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness + 2;  // Canvas transform handles scaling
+      ..strokeWidth = theme.exteriorWallThickness + 2;
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
       gapPaint,
     );
 
-    // Draw architectural window symbol (three parallel lines)
+    // Draw simple window symbol (two parallel lines with fill)
     final halfWidth = width / 2;
-    final lineSpacing = theme.exteriorWallThickness * 0.4;  // Canvas transform handles scaling
+    final lineSpacing = theme.exteriorWallThickness * 0.4;
 
     // Outer lines
     canvas.drawLine(
@@ -649,26 +583,12 @@ class FloorPlanPainter extends CustomPainter {
     );
     canvas.drawRect(glassRect, windowFillPaint);
 
-    // Center line (window frame)
-    canvas.drawLine(
-      Offset(-halfWidth, 0),
-      Offset(halfWidth, 0),
-      windowPaint..strokeWidth = theme.windowThickness * 0.5,  // Canvas transform handles scaling
-    );
-
-    // End caps
-    canvas.drawLine(
-      Offset(-halfWidth, -lineSpacing - 2),
-      Offset(-halfWidth, lineSpacing + 2),
-      windowPaint..strokeWidth = theme.windowThickness,  // Canvas transform handles scaling
-    );
-    canvas.drawLine(
-      Offset(halfWidth, -lineSpacing - 2),
-      Offset(halfWidth, lineSpacing + 2),
-      windowPaint,
-    );
-
     canvas.restore();
+
+    // Draw measurement for window width
+    if (showMeasurements) {
+      _drawFeatureMeasurement(canvas, window, room, width);
+    }
   }
 
   void _drawOpenings(Canvas canvas, FloorRoom room) {
@@ -696,7 +616,7 @@ class FloorPlanPainter extends CustomPainter {
     final gapPaint = Paint()
       ..color = theme.floorColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = theme.exteriorWallThickness + 4;  // Canvas transform handles scaling
+      ..strokeWidth = theme.exteriorWallThickness + 4;
     canvas.drawLine(
       Offset(-width / 2, 0),
       Offset(width / 2, 0),
@@ -729,6 +649,11 @@ class FloorPlanPainter extends CustomPainter {
     );
 
     canvas.restore();
+
+    // Draw measurement for opening width
+    if (showMeasurements) {
+      _drawFeatureMeasurement(canvas, opening, room, width);
+    }
   }
 
   double _findWallAngleForFeature(WallFeature feature, FloorRoom room) {
@@ -958,6 +883,157 @@ class FloorPlanPainter extends CustomPainter {
       canvas,
       Offset(labelPos.dx - textPainter.width / 2, labelPos.dy - textPainter.height / 2),
     );
+  }
+
+  /// Draw overall bounding box measurements on all 4 sides
+  /// Uses actual perimeter wall lengths, not just bounding box dimensions
+  void _drawBoundingBoxMeasurements(Canvas canvas) {
+    final bounds = floorPlan.bounds;
+    if (bounds.isEmpty) return;
+
+    // Offset for measurement lines from the floor plan edges
+    final measureOffset = 40.0;
+
+    // Convert bounds to screen coordinates
+    final left = bounds.left * _basePixelsPerMeter;
+    final right = bounds.right * _basePixelsPerMeter;
+    final top = bounds.top * _basePixelsPerMeter;
+    final bottom = bounds.bottom * _basePixelsPerMeter;
+
+    // Calculate actual perimeter lengths for each side by analyzing room polygons
+    final perimeterLengths = _calculatePerimeterLengths();
+
+    // Format measurements
+    final topText = UnitConverter.formatMeasurement(perimeterLengths['top']!, measurementUnit, decimals: 2);
+    final bottomText = UnitConverter.formatMeasurement(perimeterLengths['bottom']!, measurementUnit, decimals: 2);
+    final leftText = UnitConverter.formatMeasurement(perimeterLengths['left']!, measurementUnit, decimals: 2);
+    final rightText = UnitConverter.formatMeasurement(perimeterLengths['right']!, measurementUnit, decimals: 2);
+
+    // Draw measurement lines on all 4 sides
+
+    // Top side measurement
+    _drawBoundingMeasurementLine(
+      canvas,
+      Offset(left, top - measureOffset),
+      Offset(right, top - measureOffset),
+      topText,
+      isHorizontal: true,
+    );
+
+    // Bottom side measurement
+    _drawBoundingMeasurementLine(
+      canvas,
+      Offset(left, bottom + measureOffset),
+      Offset(right, bottom + measureOffset),
+      bottomText,
+      isHorizontal: true,
+    );
+
+    // Left side measurement
+    _drawBoundingMeasurementLine(
+      canvas,
+      Offset(left - measureOffset, top),
+      Offset(left - measureOffset, bottom),
+      leftText,
+      isHorizontal: false,
+    );
+
+    // Right side measurement
+    _drawBoundingMeasurementLine(
+      canvas,
+      Offset(right + measureOffset, top),
+      Offset(right + measureOffset, bottom),
+      rightText,
+      isHorizontal: false,
+    );
+  }
+
+  /// Calculate actual wall lengths for each side of the floor plan
+  /// Each side measures the wall from end to end (corner to corner)
+  Map<String, double> _calculatePerimeterLengths() {
+    // Collect all polygon points from all rooms
+    List<FloorPoint> allPoints = [];
+
+    for (final room in floorPlan.rooms) {
+      allPoints.addAll(room.polygon);
+    }
+
+    if (allPoints.isEmpty) {
+      final bounds = floorPlan.bounds;
+      return {
+        'top': bounds.width,
+        'bottom': bounds.width,
+        'left': bounds.height,
+        'right': bounds.height,
+      };
+    }
+
+    // Find the actual bounds from polygon points (without any padding)
+    double minX = double.infinity, maxX = double.negativeInfinity;
+    double minY = double.infinity, maxY = double.negativeInfinity;
+
+    for (final point in allPoints) {
+      minX = math.min(minX, point.x);
+      maxX = math.max(maxX, point.x);
+      minY = math.min(minY, point.y);
+      maxY = math.max(maxY, point.y);
+    }
+
+    // The wall length from end to end is simply the difference between max and min
+    final horizontalLength = maxX - minX;  // Width: for top and bottom walls
+    final verticalLength = maxY - minY;    // Height: for left and right walls
+
+    return {
+      'top': horizontalLength,
+      'bottom': horizontalLength,
+      'left': verticalLength,
+      'right': verticalLength,
+    };
+  }
+
+  /// Draw a single bounding measurement line with label
+  void _drawBoundingMeasurementLine(
+    Canvas canvas,
+    Offset start,
+    Offset end,
+    String text, {
+    required bool isHorizontal,
+  }) {
+    // Draw measurement line
+    canvas.drawLine(start, end, _measurementLinePaint);
+
+    // Draw end ticks
+    final tickLength = theme.measurementTickLength;
+    if (isHorizontal) {
+      // Vertical ticks for horizontal line
+      canvas.drawLine(
+        Offset(start.dx, start.dy - tickLength / 2),
+        Offset(start.dx, start.dy + tickLength / 2),
+        _measurementLinePaint,
+      );
+      canvas.drawLine(
+        Offset(end.dx, end.dy - tickLength / 2),
+        Offset(end.dx, end.dy + tickLength / 2),
+        _measurementLinePaint,
+      );
+    } else {
+      // Horizontal ticks for vertical line
+      canvas.drawLine(
+        Offset(start.dx - tickLength / 2, start.dy),
+        Offset(start.dx + tickLength / 2, start.dy),
+        _measurementLinePaint,
+      );
+      canvas.drawLine(
+        Offset(end.dx - tickLength / 2, end.dy),
+        Offset(end.dx + tickLength / 2, end.dy),
+        _measurementLinePaint,
+      );
+    }
+
+    // Draw label at center
+    final midpoint = Offset((start.dx + end.dx) / 2, (start.dy + end.dy) / 2);
+    final angle = isHorizontal ? 0.0 : -math.pi / 2;
+    _drawMeasurementLabel(canvas, midpoint, text, angle);
   }
 
   /// Convert world coordinates to screen coordinates

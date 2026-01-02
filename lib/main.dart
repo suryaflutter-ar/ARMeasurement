@@ -1,20 +1,22 @@
+import 'package:ar_measurement/screens/homescreen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'screens/home_screen.dart';
 import 'bloc/app_state_bloc.dart';
 import 'bloc/app_state_event.dart';
 import 'bloc/recent_floor_plans_bloc.dart';
 import 'bloc/recent_floor_plans_event.dart';
+import 'bloc/upload_bloc.dart';
+import 'bloc/room_plans_bloc.dart';
 import 'widgets/usdz_path_updater_widget.dart';
 import 'services/preferences_service.dart';
 import 'services/device_detection_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize preferences
   await PreferencesService.initialize();
-  
+
   runApp(const ARMeasurementApp());
 }
 
@@ -29,69 +31,76 @@ class ARMeasurementApp extends StatelessWidget {
           create: (context) => AppStateBloc()..add(LoadDeviceCapabilities()),
         ),
         BlocProvider(
-          create: (context) => RecentFloorPlansBloc()..add(const LoadRecentFloorPlans()),
+          create: (context) =>
+              RecentFloorPlansBloc()..add(const LoadRecentFloorPlans()),
+        ),
+        BlocProvider(
+          create: (context) => UploadBloc(),
+        ),
+        BlocProvider(
+          create: (context) => RoomPlansBloc(),
         ),
       ],
       child: MaterialApp(
-      title: 'AR House Measurement',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6366F1),
-          brightness: Brightness.light,
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: true,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-        ),
-        cardTheme: CardThemeData(
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+        title: 'AR House Measurement',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6366F1),
+            brightness: Brightness.light,
           ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+          ),
+          cardTheme: CardThemeData(
+            elevation: 2,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
           ),
         ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6366F1),
+            brightness: Brightness.dark,
+          ),
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+          ),
+          cardTheme: CardThemeData(
+            elevation: 2,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           ),
         ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6366F1),
-          brightness: Brightness.dark,
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: true,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-        ),
-        cardTheme: CardThemeData(
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      ),
-      routes: {
-        '/': (context) => const SplashContent(),
-        '/home': (context) => const HomeScreen(),
-        '/usdz-updater': (context) => const UsdzPathUpdaterWidget(),
-      },
+        routes: {
+          '/': (context) => const SplashContent(),
+          '/home': (context) => const HomeScreen(),
+          '/usdz-updater': (context) => const UsdzPathUpdaterWidget(),
+        },
       ),
     );
   }
@@ -122,7 +131,7 @@ class _SplashContentState extends State<SplashContent> {
           _hasLiDAR = capabilities.hasLiDAR;
           _isChecking = false;
         });
-        
+
         // Only navigate to home screen if LiDAR is supported
         if (_hasLiDAR) {
           // Wait for splash duration then navigate
@@ -154,8 +163,8 @@ class _SplashContentState extends State<SplashContent> {
           Center(
             child: Image.asset(
               'assets/icons/logo.png',
-              width: 120,
-              height: 120,
+              width: 300,
+              height: 300,
               fit: BoxFit.contain,
             ),
           ),

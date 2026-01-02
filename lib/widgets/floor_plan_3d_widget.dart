@@ -61,6 +61,23 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
       return;
     }
 
+    // Check if it's a URL - skip file existence check for URLs
+    final isUrl = widget.usdzFilePath!.startsWith('http://') || 
+                  widget.usdzFilePath!.startsWith('https://');
+    
+    if (isUrl) {
+      debugPrint('🏠 3D Viewer: ✅ URL detected, skipping file existence check: ${widget.usdzFilePath}');
+      // For URLs, we'll let the native viewer handle loading
+      // If it fails, the native side will handle the error
+      setState(() {
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      debugPrint('🏠 3D Viewer: ✅ Validation complete, ready to show 3D model from URL');
+      return;
+    }
+
+    // For local files, check existence
     final file = File(widget.usdzFilePath!);
     debugPrint('🏠 3D Viewer: Checking file existence: ${file.path}');
     debugPrint('🏠 3D Viewer: File parent directory: ${file.parent.path}');
@@ -137,33 +154,65 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
     }
 
     if (_errorMessage != null) {
+      final isUrl = widget.usdzFilePath != null && 
+                    (widget.usdzFilePath!.startsWith('http://') || 
+                     widget.usdzFilePath!.startsWith('https://'));
+      
       return Container(
         color: backgroundColor,
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.view_in_ar_outlined, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _validateModel,
-                child: const Text('Retry'),
-              ),
-              if (widget.usdzFilePath != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Path: ${widget.usdzFilePath}',
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                  textAlign: TextAlign.center,
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isUrl ? Icons.wifi_off : Icons.view_in_ar_outlined,
+                  size: 64,
+                  color: Colors.grey.shade400,
                 ),
+                const SizedBox(height: 24),
+                Text(
+                  isUrl ? 'Unable to load 3D model' : _errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  isUrl 
+                    ? 'Please check your internet connection and try again'
+                    : 'The 3D model file could not be found',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: _validateModel,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
+                ),
+                if (widget.usdzFilePath != null && !isUrl) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Path: ${widget.usdzFilePath}',
+                    style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       );
@@ -173,24 +222,70 @@ class _FloorPlan3DWidgetState extends State<FloorPlan3DWidget> {
   }
 
   Widget _build3DView(Color backgroundColor) {
+    // Priority: Use local file if available, otherwise use URL
+    final isFilePathUrl = widget.usdzFilePath != null &&
+        (widget.usdzFilePath!.startsWith('http://') ||
+            widget.usdzFilePath!.startsWith('https://'));
+    final hasLocalFile = widget.usdzFilePath != null &&
+        widget.usdzFilePath!.isNotEmpty &&
+        !isFilePathUrl;
+
+    // Get URL from metadata for fallback
+    final usdzUrl = widget.floorPlan.metadata?['usdzUrl'] as String?;
+    final effectiveUrl = usdzUrl ?? (isFilePathUrl ? widget.usdzFilePath : null);
+    final hasUrl = effectiveUrl != null && effectiveUrl.isNotEmpty;
+
+    debugPrint('🏠 3D View Build: usdzFilePath: ${widget.usdzFilePath}');
+    debugPrint('🏠 3D View Build: hasLocalFile: $hasLocalFile');
+    debugPrint('🏠 3D View Build: usdzUrl from metadata: $usdzUrl');
+    debugPrint('🏠 3D View Build: effectiveUrl: $effectiveUrl');
+    debugPrint('🏠 3D View Build: hasUrl: $hasUrl');
+    debugPrint('🏠 3D View Build: Will use: ${hasLocalFile ? "LOCAL FILE" : (hasUrl ? "URL" : "NONE")}');
+
     return Container(
       color: Colors.white,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Native SceneKit Viewer (same as paint widget)
-          // IMPORTANT: Use unique key to force recreation when path changes
-          if (Platform.isIOS && widget.usdzFilePath != null)
-            UiKitView(
-              key: ValueKey('usdz_3d_${widget.floorPlan.id}_${widget.usdzFilePath}'),
-              viewType: 'usdz-viewer',
-              creationParams: {
-                'usdzFilePath': widget.usdzFilePath,
-              },
-              creationParamsCodec: const StandardMessageCodec(),
-            )
-          else
-            const Center(child: Text('iOS only')),
+          if (Platform.isIOS && (hasLocalFile || hasUrl))
+            // Priority: Use local file viewer if available, otherwise URL viewer
+            hasLocalFile
+                ? UiKitView(
+                    key: ValueKey('usdz_3d_${widget.floorPlan.id}_${widget.usdzFilePath}'),
+                    viewType: 'usdz-viewer',
+                    creationParams: {
+                      'usdzFilePath': widget.usdzFilePath,
+                    },
+                    creationParamsCodec: const StandardMessageCodec(),
+                    onPlatformViewCreated: (int viewId) {
+                      debugPrint('🏠 3D Viewer: File viewer created with ID: $viewId');
+                    },
+                  )
+                : UiKitView(
+                    key: ValueKey('usdz_url_3d_${widget.floorPlan.id}_$effectiveUrl'),
+                    viewType: 'usdz-url-viewer',
+                    creationParams: {
+                      'usdzUrl': effectiveUrl,
+                    },
+                    creationParamsCodec: const StandardMessageCodec(),
+                    onPlatformViewCreated: (int viewId) {
+                      debugPrint('🏠 3D Viewer: URL viewer created with ID: $viewId');
+                    },
+                  )
+          else if (!Platform.isIOS)
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.view_in_ar_outlined, size: 64, color: Colors.grey.shade400),
+                  const SizedBox(height: 16),
+                  Text(
+                    '3D Viewer is only available on iOS',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

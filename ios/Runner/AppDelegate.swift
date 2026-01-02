@@ -39,6 +39,13 @@ import UIKit
     registrar?.register(usdzViewerFactory, withId: "usdz-viewer")
     print("🔌 AppDelegate: USDZViewer platform view registered successfully")
     
+    // Register USDZ URL Viewer (for loading USDZ directly from URL)
+    print("🔌 AppDelegate: Registering USDZURLViewer platform view")
+    let usdzURLViewerFactory = USDZURLViewerFactory(messenger: controller.binaryMessenger)
+    let urlRegistrar = self.registrar(forPlugin: "USDZURLViewer")
+    urlRegistrar?.register(usdzURLViewerFactory, withId: "usdz-url-viewer")
+    print("🔌 AppDelegate: USDZURLViewer platform view registered successfully")
+
     // Register USDZ Paint Viewer (for 3D Paint feature)
     print("🔌 AppDelegate: Registering USDZPaintViewer platform view")
     let usdzPaintViewerFactory = USDZPaintViewerFactory(messenger: controller.binaryMessenger)

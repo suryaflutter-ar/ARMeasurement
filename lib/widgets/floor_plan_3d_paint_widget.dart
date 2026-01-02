@@ -59,6 +59,23 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
       return;
     }
 
+    // Check if it's a URL - skip file existence check for URLs
+    final isUrl = widget.usdzFilePath!.startsWith('http://') || 
+                  widget.usdzFilePath!.startsWith('https://');
+    
+    if (isUrl) {
+      debugPrint('🎨 Paint 3D: ✅ URL detected, skipping file existence check: ${widget.usdzFilePath}');
+      setState(() {
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      // Hide furniture by default when entering paint mode
+      // Wait for scene to load before calling hideFurniture
+      await _hideFurnitureWithRetry();
+      return;
+    }
+
+    // For local files, check existence
     final file = File(widget.usdzFilePath!);
     if (!await file.exists()) {
       setState(() {
@@ -75,7 +92,38 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
     });
 
     // Hide furniture by default when entering paint mode
-    await MaterialCustomizationService.hideFurniture();
+    // Wait for scene to load before calling hideFurniture
+    await _hideFurnitureWithRetry();
+  }
+
+  /// Hide furniture with retry logic - waits for scene to load
+  Future<void> _hideFurnitureWithRetry() async {
+    const maxRetries = 10;
+    const retryDelay = Duration(milliseconds: 500);
+    
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        final success = await MaterialCustomizationService.hideFurniture();
+        if (success) {
+          debugPrint('✅ Paint 3D: Furniture hidden successfully');
+          return;
+        }
+      } on PlatformException catch (e) {
+        // Only retry if it's a NO_SCENE error (scene not loaded yet)
+        if (e.code == 'NO_SCENE' && attempt < maxRetries - 1) {
+          debugPrint('⏳ Paint 3D: Scene not ready, waiting... (attempt ${attempt + 1}/$maxRetries)');
+          await Future.delayed(retryDelay);
+        } else {
+          // Other errors or max retries reached
+          debugPrint('⚠️ Paint 3D: Could not hide furniture: ${e.message}');
+          break;
+        }
+      } catch (e) {
+        // Unexpected error
+        debugPrint('⚠️ Paint 3D: Unexpected error hiding furniture: $e');
+        break;
+      }
+    }
   }
 
   @override
@@ -91,27 +139,56 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
     }
 
     if (_errorMessage != null) {
+      final isUrl = widget.usdzFilePath != null && 
+                    (widget.usdzFilePath!.startsWith('http://') || 
+                     widget.usdzFilePath!.startsWith('https://'));
+      
       return Container(
         height: 500,
         color: Colors.grey.shade50,
         child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.view_in_ar_outlined, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
+                Icon(
+                  isUrl ? Icons.wifi_off : Icons.view_in_ar_outlined,
+                  size: 64,
+                  color: Colors.grey.shade400,
+                ),
+                const SizedBox(height: 24),
               Text(
-                _errorMessage!,
+                  isUrl ? 'Unable to load 3D model' : _errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Paint mode requires a 3D model',
+                const SizedBox(height: 12),
+                Text(
+                  isUrl 
+                    ? 'Please check your internet connection and try again'
+                    : 'Paint mode requires a 3D model',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: _validateModel,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  ),
               ),
             ],
+            ),
           ),
         ),
       );
@@ -121,21 +198,35 @@ class _FloorPlan3DPaintWidgetState extends State<FloorPlan3DPaintWidget> {
   }
 
   Widget _build3DView() {
+    // Check if usdzFilePath is actually a URL
+    final isUrl = widget.usdzFilePath != null &&
+        (widget.usdzFilePath!.startsWith('http://') ||
+            widget.usdzFilePath!.startsWith('https://'));
+
     return Container(
       color: Colors.white,
       child: Stack(
         children: [
-          // Native SceneKit Viewer (reusing existing viewer)
+          // Native SceneKit Viewer - use URL viewer for remote files
           // IMPORTANT: Use unique key to force recreation when path changes
           if (Platform.isIOS && widget.usdzFilePath != null)
-            UiKitView(
-              key: ValueKey('usdz_paint_${widget.floorPlan.id}_${widget.usdzFilePath}'),
-              viewType: 'usdz-viewer',
-              creationParams: {
-                'usdzFilePath': widget.usdzFilePath,
-              },
-              creationParamsCodec: const StandardMessageCodec(),
-            )
+            isUrl
+                ? UiKitView(
+                    key: ValueKey('usdz_paint_url_${widget.floorPlan.id}_${widget.usdzFilePath}'),
+                    viewType: 'usdz-url-viewer',
+                    creationParams: {
+                      'usdzUrl': widget.usdzFilePath,
+                    },
+                    creationParamsCodec: const StandardMessageCodec(),
+                  )
+                : UiKitView(
+                    key: ValueKey('usdz_paint_${widget.floorPlan.id}_${widget.usdzFilePath}'),
+                    viewType: 'usdz-viewer',
+                    creationParams: {
+                      'usdzFilePath': widget.usdzFilePath,
+                    },
+                    creationParamsCodec: const StandardMessageCodec(),
+                  )
           else
             const Center(child: Text('iOS only')),
           

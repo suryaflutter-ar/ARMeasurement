@@ -22,7 +22,7 @@
     <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     
     <application
-        android:label="ar_measurement"
+        android:label="CA Room Scan"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

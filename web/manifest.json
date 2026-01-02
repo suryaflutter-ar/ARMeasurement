@@ -1,6 +1,6 @@
 {
-    "name": "ar_measurement",
-    "short_name": "ar_measurement",
+    "name": "CA Room Scan",
+    "short_name": "CA Room Scan",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

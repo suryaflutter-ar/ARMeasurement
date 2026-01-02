@@ -69,7 +69,7 @@ class FloorPlanTheme {
     this.wallFillColor = const Color(0xFF000000),
     
     // Feature colors
-    this.doorColor = const Color(0x800984E3),
+    this.doorColor = const Color(0xFF8B4513),
     this.doorOpenColor = const Color(0x8000B894),
     this.doorClosedColor = const Color(0x80E17055),
     this.windowColor = const Color(0xFF74B9FF),

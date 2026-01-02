@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               BlendMode.srcIn,
             ),
             child: Image.asset(
-              'assets/icons/logo.png',
+              'assets/icons/logo_home.png',
               width: 50,
               height: 50,
               fit: BoxFit.contain,
@@ -357,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         // AR FLOOR PLAN text
         const Text(
-          'AR FLOOR PLAN',
+          'CA ROOM SCAN',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,

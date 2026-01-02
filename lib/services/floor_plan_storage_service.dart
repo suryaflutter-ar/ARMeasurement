@@ -64,7 +64,7 @@ class FloorPlanStorageService {
           debugPrint('💾 PersistAssets: ✅ USDZ copied to: $usdzRelative');
         } else {
           debugPrint('💾 PersistAssets: ❌ USDZ source file does NOT exist!');
-        }
+      }
       } else {
         debugPrint('💾 PersistAssets: ❌ Could not resolve USDZ path');
       }
@@ -248,9 +248,9 @@ class FloorPlanStorageService {
       final fileName = storedPath.split('/').last;
       // Don't search for model.usdz by filename - it's not unique!
       if (fileName != 'model.usdz') {
-        final resolved = await searchByFileName(fileName);
-        if (resolved != null) {
-          return resolved;
+      final resolved = await searchByFileName(fileName);
+      if (resolved != null) {
+        return resolved;
         }
       }
 
@@ -269,7 +269,7 @@ class FloorPlanStorageService {
     final fileName = storedPath.split('/').last;
     // Don't search for model.usdz by filename - it's not unique!
     if (fileName != 'model.usdz') {
-      final resolved = await searchByFileName(fileName);
+    final resolved = await searchByFileName(fileName);
       if (resolved != null) {
         return resolved;
       }
@@ -396,9 +396,87 @@ class FloorPlanStorageService {
       
       debugPrint('💾 FloorPlanStorage: ✅ iPad file found, proceeding with processing...');
       
+      // Check file size first
+      final fileSize = await file.length();
+      debugPrint('💾 FloorPlanStorage: File size: $fileSize bytes');
+      
+      if (fileSize == 0) {
+        debugPrint('💾 FloorPlanStorage: ❌ File is empty');
+        return null;
+      }
+      
       // Read the original RoomPlan JSON from iPad storage
-      final jsonString = await file.readAsString();
-      final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+      // Try reading as bytes first to handle encoding issues
+      String jsonString;
+      try {
+        // First try reading as UTF-8 string
+        jsonString = await file.readAsString();
+        debugPrint('💾 FloorPlanStorage: ✅ Successfully read file as UTF-8 string');
+      } catch (e) {
+        debugPrint('💾 FloorPlanStorage: ⚠️ Failed to read as UTF-8: $e');
+        debugPrint('💾 FloorPlanStorage: Trying bytes with encoding detection...');
+        
+        // If UTF-8 fails, read as bytes and try to decode
+        final bytes = await file.readAsBytes();
+        debugPrint('💾 FloorPlanStorage: Read ${bytes.length} bytes from file');
+        
+        // Check if file might be binary (ZIP, etc.) - JSON should start with { or [
+        if (bytes.isNotEmpty && bytes[0] != 0x7B && bytes[0] != 0x5B) {
+          // Not starting with { or [, might be binary
+          debugPrint('💾 FloorPlanStorage: ⚠️ File does not start with {{ or [, might be binary');
+          debugPrint('💾 FloorPlanStorage: First few bytes: ${bytes.take(10).toList()}');
+        }
+        
+        // Try UTF-8 first
+        try {
+          jsonString = utf8.decode(bytes);
+          debugPrint('💾 FloorPlanStorage: ✅ Successfully decoded as UTF-8 from bytes');
+        } catch (utf8Error) {
+          debugPrint('💾 FloorPlanStorage: ⚠️ UTF-8 decode failed: $utf8Error');
+          
+          // Try to detect encoding from BOM
+          if (bytes.length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
+            // UTF-8 BOM detected, skip first 3 bytes
+            try {
+              jsonString = utf8.decode(bytes.sublist(3));
+              debugPrint('💾 FloorPlanStorage: ✅ Successfully decoded as UTF-8 with BOM');
+            } catch (_) {
+              // Last resort: try UTF-8 with allowMalformed
+              jsonString = utf8.decode(bytes.sublist(3), allowMalformed: true);
+              debugPrint('💾 FloorPlanStorage: ⚠️ Using UTF-8 with allowMalformed (may have errors)');
+            }
+          } else {
+            // Last resort: try UTF-8 with allowMalformed
+            try {
+              jsonString = utf8.decode(bytes, allowMalformed: true);
+              debugPrint('💾 FloorPlanStorage: ⚠️ Using UTF-8 with allowMalformed (may have errors)');
+            } catch (finalError) {
+              debugPrint('💾 FloorPlanStorage: ❌ All decoding attempts failed: $finalError');
+              rethrow;
+            }
+          }
+        }
+      }
+      
+      // Validate that we got a string
+      if (jsonString.isEmpty) {
+        debugPrint('💾 FloorPlanStorage: ❌ Decoded string is empty');
+        return null;
+      }
+      
+      debugPrint('💾 FloorPlanStorage: Decoded string length: ${jsonString.length}');
+      debugPrint('💾 FloorPlanStorage: First 100 chars: ${jsonString.substring(0, jsonString.length > 100 ? 100 : jsonString.length)}');
+      
+      // Parse JSON
+      Map<String, dynamic> jsonData;
+      try {
+        jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+        debugPrint('💾 FloorPlanStorage: ✅ Successfully parsed JSON');
+      } catch (jsonError) {
+        debugPrint('💾 FloorPlanStorage: ❌ Failed to parse JSON: $jsonError');
+        debugPrint('💾 FloorPlanStorage: JSON string preview: ${jsonString.substring(0, jsonString.length > 200 ? 200 : jsonString.length)}');
+        rethrow;
+      }
       
       debugPrint('💾 FloorPlanStorage: JSON file loaded, processing with current algorithms...');
       debugPrint('💾 FloorPlanStorage: JSON data keys: ${jsonData.keys.toList()}');
